@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Liste d'attente - Cabinet de kinésithérapie</title>
+<style>
+  :root {
+    --bleu: #2563eb;
+    --bleu-fonce: #1e40af;
+    --fond: #f4f6fa;
+    --carte: #ffffff;
+    --texte: #1f2937;
+    --gris: #6b7280;
+    --vert: #16a34a;
+    --rouge: #dc2626;
+    --orange: #d97706;
+    --bordure: #e5e7eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--fond); color: var(--texte); min-height: 100vh;
+  }
+  .conteneur { max-width: 900px; margin: 0 auto; padding: 16px; }
+
+  .porte { max-width: 400px; margin: 8vh auto; background: var(--carte); border-radius: 14px; padding: 32px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
+  .porte h1 { font-size: 20px; margin-bottom: 4px; }
+  .porte p.sous { color: var(--gris); font-size: 13px; margin-bottom: 20px; }
+  .porte label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  .porte input { width: 100%; padding: 11px 12px; border: 1px solid var(--bordure); border-radius: 8px; font-size: 15px; }
+  .porte input:focus { outline: 2px solid var(--bleu); border-color: transparent; }
+  .btn { display: inline-block; border: none; border-radius: 8px; padding: 11px 18px; font-size: 14px; font-weight: 600; cursor: pointer; transition: filter .15s; text-decoration: none; }
+  .btn:active { transform: scale(.98); }
+  .btn-primaire { background: var(--bleu); color: #fff; }
+  .btn-primaire:hover { filter: brightness(1.1); }
+  .btn-plein { width: 100%; margin-top: 22px; padding: 13px; font-size: 15px; }
+  .erreur { background: #fef2f2; color: var(--rouge); border: 1px solid #fecaca; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-top: 12px; display: none; }
+
+  .entete-barre { background: var(--bleu-fonce); color: #fff; padding: 16px 0; }
+  .entete-barre .conteneur { display: flex; justify-content: space-between; align-items: center; padding-top: 0; padding-bottom: 0; }
+  .entete-barre h1 { font-size: 18px; font-weight: 700; }
+  .entete-barre .actions { display: flex; gap: 8px; }
+  .btn-mini { background: rgba(255,255,255,.15); color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .btn-mini:hover { background: rgba(255,255,255,.28); }
+
+  .outils { display: flex; gap: 10px; margin: 18px 0 14px; flex-wrap: wrap; align-items: center; }
+  .recherche { flex: 1; min-width: 200px; position: relative; }
+  .recherche input { width: 100%; padding: 11px 14px; border: 1px solid var(--bordure); border-radius: 9px; font-size: 14px; background: var(--carte); }
+  .onglets { display: flex; gap: 4px; background: #e2e8f0; border-radius: 9px; padding: 4px; }
+  .onglets button { border: none; background: transparent; padding: 8px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--gris); }
+  .onglets button.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .compteur { color: var(--gris); font-size: 13px; }
+
+  .liste { display: flex; flex-direction: column; gap: 12px; padding-bottom: 90px; }
+  .carte { background: var(--carte); border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 4px rgba(0,0,0,.06); border-left: 4px solid var(--bleu); }
+  .carte.traite { border-left-color: var(--vert); opacity: .85; }
+  .carte-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .carte-nom { font-size: 16px; font-weight: 700; }
+  .badge { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+  .badge.attente { background: #fef3c7; color: var(--orange); }
+  .badge.traite { background: #dcfce7; color: var(--vert); }
+  .carte-infos { margin-top: 8px; font-size: 14px; color: var(--gris); line-height: 1.55; }
+  .carte-infos strong { color: var(--texte); font-weight: 600; }
+  .carte-infos .tel { color: var(--bleu); font-weight: 600; }
+  .carte-infos .date { font-size: 12px; color: #9ca3af; }
+  .carte-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn-appeler { background: var(--vert); color: #fff; }
+  .btn-appeler:hover { filter: brightness(1.1); }
+  .btn-action { background: #eef2ff; color: var(--bleu-fonce); }
+  .btn-action:hover { background: #e0e7ff; }
+  .btn-danger { background: #fef2f2; color: var(--rouge); }
+  .btn-danger:hover { background: #fee2e2; }
+  .vide { text-align: center; color: var(--gris); padding: 50px 20px; font-size: 15px; }
+
+  .flottant { position: fixed; bottom: 22px; right: 22px; background: var(--bleu); color: #fff; border: none; border-radius: 50px; padding: 15px 22px; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(37,99,235,.45); display: flex; align-items: center; gap: 8px; }
+  .flottant:hover { background: var(--bleu-fonce); }
+
+  .voile { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: none; align-items: flex-start; justify-content: center; padding: 4vh 16px; z-index: 50; overflow-y: auto; }
+  .voile.ouvert { display: flex; }
+  .modale { background: var(--carte); border-radius: 14px; padding: 26px; width: 100%; max-width: 460px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .modale h2 { font-size: 18px; margin-bottom: 16px; }
+  .modale label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
+  .modale input, .modale textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--bordure); border-radius: 8px; font-size: 14px; font-family: inherit; }
+  .modale textarea { min-height: 70px; resize: vertical; }
+  .modale .pied { display: flex; gap: 10px; margin-top: 22px; }
+  .modale .pied .btn { flex: 1; text-align: center; }
+  .btn-secondaire { background: #f3f4f6; color: var(--texte); }
+  .chargement { text-align: center; color: var(--gris); padding: 40px; }
+
+  @media (max-width: 600px) {
+    .entete-barre h1 { font-size: 15px; }
+    .outils { flex-direction: column; align-items: stretch; }
+    .onglets { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<div id="ecran-config" class="porte" style="display:none">
+  <h1>Première utilisation</h1>
+  <p class="sous">Renseignez l'accès à la base de données du cabinet.</p>
+  <label for="cfg-url">URL du projet Supabase</label>
+  <input id="cfg-url" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off">
+  <label for="cfg-cle">Clé publique (anon) Supabase</label>
+  <input id="cfg-cle" type="password" placeholder="sb_publishable_... ou eyJhbGci..." autocomplete="off">
+  <label for="cfg-pin">Code PIN de l'application</label>
+  <input id="cfg-pin" type="password" inputmode="numeric" placeholder="Code choisi dans le SQL" autocomplete="off">
+  <button class="btn btn-primaire btn-plein" onclick="enregistrerConfig()">Enregistrer</button>
+  <div id="cfg-err" class="erreur"></div>
+</div>
+
+<div id="ecran-pin" class="porte" style="display:none">
+  <h1>Liste d'attente du cabinet</h1>
+  <p class="sous">Saisissez votre code PIN pour accéder aux patients.</p>
+  <label for="pin">Code PIN</label>
+  <input id="pin" type="password" inputmode="numeric" placeholder="••••" autocomplete="off">
+  <button class="btn btn-primaire btn-plein" onclick="verifierPin()">Déverrouiller</button>
+  <div id="pin-err" class="erreur"></div>
+  <p style="margin-top:16px;font-size:12px;color:var(--gris);text-align:center">
+    <a href="#" onclick="afficherConfig(event)">Modifier la configuration</a>
+  </p>
+</div>
+
+<entete class="entete-barre">
+  <div class="conteneur">
+    <h1>Liste d'attente du cabinet</h1>
+    <div class="actions">
+      <button class="btn-mini" onclick="rafraichir()">Actualiser</button>
+      <button class="btn-mini" onclick="verrouiller()">Verrouiller</button>
+    </div>
+  </div>
+</entete>
+
+<div class="conteneur" id="ecran-app" style="display:none">
+  <div class="outils">
+    <div class="onglets">
+      <button id="ong-attente" class="actif" onclick="changerOnglet('attente')">En attente</button>
+      <button id="ong-traite" onclick="changerOnglet('traite')">Historique</button>
+    </div>
+    <div class="recherche">
+      <input id="recherche" type="search" placeholder="Rechercher un nom, un téléphone..." oninput="afficher()">
+    </div>
+    <span class="compteur" id="compteur"></span>
+  </div>
+  <div id="liste" class="liste"></div>
+</div>
+
+<button class="flottant" id="btn-ajouter" style="display:none" onclick="ouvrirModale(null)">+ Ajouter un patient</button>
+
+<div class="voile" id="voile">
+  <div class="modale">
+    <h2 id="modale-titre">Ajouter un patient</h2>
+    <form id="formulaire" onsubmit="soumettreFormulaire(event)">
+      <input type="hidden" id="f-id">
+      <label for="f-nom">Nom</label>
+      <input id="f-nom" required autocomplete="off">
+      <label for="f-prenom">Prénom</label>
+      <input id="f-prenom" autocomplete="off">
+      <label for="f-tel">Téléphone</label>
+      <input id="f-tel" type="tel" required autocomplete="off">
+      <label for="f-patho">Pathologie / motif</label>
+      <input id="f-patho" autocomplete="off">
+      <label for="f-dispo">Disponibilités</label>
+      <textarea id="f-dispo" placeholder="Ex. : mardi et jeudi matin"></textarea>
+      <label for="f-notes">Notes internes</label>
+      <textarea id="f-notes"></textarea>
+      <div class="pied">
+        <button type="button" class="btn btn-secondaire" onclick="fermerModale()">Annuler</button>
+        <button type="submit" class="btn btn-primaire">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+var config = {
+  url: localStorage.getItem("cfg_url") || "",
+  cle: localStorage.getItem("cfg_cle") || "",
+  pin: localStorage.getItem("cfg_pin") || ""
+};
+var ongletActif = "attente";
+var patients = [];
+
+(function demarrer() {
+  if (!config.url || !config.cle) {
+    document.getElementById("ecran-config").style.display = "block";
+  } else if (!sessionStorage.getItem("debloque")) {
+    document.getElementById("ecran-pin").style.display = "block";
+    document.getElementById("pin").focus();
+  } else {
+    demarrerApp();
+  }
+})();
+
+function demarrerApp() {
+  document.getElementById("ecran-pin").style.display = "none";
+  document.getElementById("ecran-app").style.display = "block";
+  document.getElementById("btn-ajouter").style.display = "flex";
+  rafraichir();
+}
+
+function enregistrerConfig() {
+  var url = document.getElementById("cfg-url").value.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+  var cle = document.getElementById("cfg-cle").value.trim();
+  var pin = document.getElementById("cfg-pin").value.trim();
+  var err = document.getElementById("cfg-err");
+  err.style.display = "none";
+  if (!url || !cle || !pin) { err.textContent = "Merci de renseigner les trois champs."; err.style.display = "block"; return; }
+  config = { url: url, cle: cle, pin: pin };
+  localStorage.setItem("cfg_url", url);
+  localStorage.setItem("cfg_cle", cle);
+  localStorage.setItem("cfg_pin", pin);
+  document.getElementById("ecran-config").style.display = "none";
+  document.getElementById("ecran-pin").style.display = "block";
+}
+
+function afficherConfig(e) {
+  e.preventDefault();
+  document.getElementById("ecran-pin").style.display = "none";
+  document.getElementById("cfg-url").value = config.url;
+  document.getElementById("ecran-config").style.display = "block";
+}
+
+function verifierPin() {
+  var saisie = document.getElementById("pin").value.trim();
+  var err = document.getElementById("pin-err");
+  err.style.display = "none";
+  if (!saisie) return;
+  if (saisie !== config.pin) {
+    err.textContent = "Code PIN incorrect.";
+    err.style.display = "block";
+    return;
+  }
+  sessionStorage.setItem("debloque", "1");
+  demarrerApp();
+}
+
+function verrouiller() {
+  sessionStorage.removeItem("debloque");
+  location.reload();
+}
+
+document.getElementById("pin").addEventListener("keydown", function(e) { if (e.key === "Enter") verifierPin(); });
+document.getElementById("cfg-pin").addEventListener("keydown", function(e) { if (e.key === "Enter") enregistrerConfig(); });
+
+function api(chemin, options) {
+  options = options || {};
+  options.headers = Object.assign({
+    "apikey": config.cle,
+    "Authorization": "Bearer " + config.cle,
+    "Content-Type": "application/json",
+    "x-app-pin": config.pin
+  }, options.headers || {});
+  return fetch(config.url + "/rest/v1/" + chemin, options)
+    .then(function(reponse) {
+      if (!reponse.ok) {
+        return reponse.text().then(function(t) {
+          throw new Error("Supabase a refusé la requête (" + reponse.status + ") : " + t.substring(0, 300));
+        });
+      }
+      if (reponse.status === 204) return null;
+      return reponse.json();
+    });
+}
+
+function rafraichir() {
+  var zone = document.getElementById("liste");
+  zone.innerHTML = '<div class="chargement">Chargement de la liste d\'attente...</div>';
+  var params = "select=*&order=created_at.desc";
+  api("patients?" + params)
+    .then(function(donnees) {
+      patients = donnees || [];
+      patients.forEach(function(p) {
+        p.statut = p.statut || "attente";
+      });
+      afficher();
+    })
+    .catch(function(erreur) {
+      zone.innerHTML = '<div class="vide">Impossible de charger la liste.<br><small>' + erreur.message + '</small></div>';
+    });
+}
+
+function changerOnglet(onglet) {
+  ongletActif = onglet;
+  document.getElementById("ong-attente").className = onglet === "attente" ? "actif" : "";
+  document.getElementById("ong-traite").className = onglet === "traite" ? "actif" : "";
+  afficher();
+}
+
+function afficher() {
+  var q = document.getElementById("recherche").value.trim().toLowerCase();
+  var zone = document.getElementById("liste");
+  var filtres = patients.filter(function(p) {
+    var bonStatut = ongletActif === "attente" ? p.statut !== "traite" : p.statut === "traite";
+    if (!bonStatut) return false;
+    if (!q) return true;
+    var global = ((p.nom || "") + " " + (p.prenom || "") + " " + (p.telephone || "") + " " + (p.pathologie || "")).toLowerCase();
+    return global.indexOf(q) !== -1;
+  });
+  document.getElementById("compteur").textContent = filtres.length + (filtres.length > 1 ? " patients" : " patient");
+  if (filtres.length === 0) {
+    zone.innerHTML = ongletActif === "attente"
+      ? '<div class="vide">Aucun patient en attente.</div>'
+      : '<div class="vide">Aucun patient traité pour le moment.</div>';
+    return;
+  }
+  zone.innerHTML = filtres.map(carteHtml).join("");
+}
+
+function echapper(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function carteHtml(p) {
+  var identite = echapper([p.prenom, p.nom].filter(Boolean).join(" ")) || "Sans nom";
+  var traite = p.statut === "traite";
+  var tel = echapper(p.telephone || "");
+  var infos = "";
+  if (p.pathologie) infos += '<div><strong>Pathologie :</strong> ' + echapper(p.pathologie) + "</div>";
+  if (p.disponibilites) infos += '<div><strong>Disponibilités :</strong> ' + echapper(p.disponibilites) + "</div>";
+  if (p.notes) infos += '<div><strong>Notes :</strong> ' + echapper(p.notes) + "</div>";
+  if (p.created_at) {
+    var d = new Date(p.created_at);
+    infos += '<div class="date">Ajouté le ' + d.toLocaleDateString("fr-FR") + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + "</div>";
+  }
+  var boutonTel = tel ? '<a class="btn btn-appeler" href="tel:' + tel.replace(/\s+/g, "") + '">&#9742; Appeler</a>' : "";
+  var boutonStatut = traite
+    ? '<button class="btn btn-action" onclick="changerStatut(' + p.id + ', 'attente')">&#8635; Remettre en attente</button>'
+    : '<button class="btn btn-action" onclick="changerStatut(' + p.id + ', 'traite')">&#10003; Marquer traité</button>';
+  return '<div class="carte' + (traite ? " traite" : "") + '" id="carte-' + p.id + '">' +
+    '<div class="carte-haut">' +
+      '<div class="carte-nom">' + identite + "</div>" +
+      '<span class="badge ' + (traite ? "traite" : "attente") + '">' + (traite ? "Traité" : "En attente") + "</span>" +
+    "</div>" +
+    '<div class="carte-infos">' +
+      (tel ? '<div class="tel">&#9742; ' + tel + "</div>" : "") +
+      infos +
+    "</div>" +
+    '<div class="carte-actions">' +
+      boutonTel +
+      boutonStatut +
+      '<button class="btn btn-action" onclick="ouvrirModale(' + p.id + ')">&#9998; Modifier</button>' +
+      '<button class="btn btn-danger" onclick="supprimerPatient(' + p.id + ')">&#128465; Supprimer</button>' +
+    "</div>" +
+  "</div>";
+}
+
+function changerStatut(id, statut) {
+  var charge = statut === "traite" ? { statut: "traite", traite_le: new Date().toISOString() } : { statut: "attente", traite_le: null };
+  api("patients?id=eq." + id, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(charge) })
+    .then(function() { rafraichir(); })
+    .catch(alerter);
+}
+
+function supprimerPatient(id) {
+  if (!confirm("Supprimer définitivement ce patient de la liste ?")) return;
+  api("patients?id=eq." + id, { method: "DELETE" })
+    .then(function() { rafraichir(); })
+    .catch(alerter);
+}
+
+function ouvrirModale(id) {
+  var titre = document.getElementById("modale-titre");
+  var f = document.getElementById("formulaire");
+  f.reset();
+  document.getElementById("f-id").value = "";
+  if (id) {
+    titre.textContent = "Modifier le patient";
+    var p = patients.find(function(x) { return x.id === id; });
+    if (!p) return;
+    document.getElementById("f-id").value = p.id;
+    document.getElementById("f-nom").value = p.nom || "";
+    document.getElementById("f-prenom").value = p.prenom || "";
+    document.getElementById("f-tel").value = p.telephone || "";
+    document.getElementById("f-patho").value = p.pathologie || "";
+    document.getElementById("f-dispo").value = p.disponibilites || "";
+    document.getElementById("f-notes").value = p.notes || "";
+  } else {
+    titre.textContent = "Ajouter un patient";
+  }
+  document.getElementById("voile").classList.add("ouvert");
+  document.getElementById("f-nom").focus();
+}
+
+function fermerModale() {
+  document.getElementById("voile").classList.remove("ouvert");
+}
+
+function soumettreFormulaire(e) {
+  e.preventDefault();
+  var id = document.getElementById("f-id").value;
+  var charge = {
+    nom: document.getElementById("f-nom").value.trim() || null,
+    prenom: document.getElementById("f-prenom").value.trim() || null,
+    telephone: document.getElementById("f-tel").value.trim() || null,
+    pathologie: document.getElementById("f-patho").value.trim() || null,
+    disponibilites: document.getElementById("f-dispo").value.trim() || null,
+    notes: document.getElementById("f-notes").value.trim() || null
+  };
+  var requete;
+  if (id) {
+    requete = api("patients?id=eq." + id, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(charge) });
+  } else {
+    charge.statut = "attente";
+    requete = api("patients", { method: "POST", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(charge) });
+  }
+  requete.then(function() { fermerModale(); rafraichir(); }).catch(alerter);
+}
+
+function alerter(erreur) {
+  alert("L'opération a échoué : " + erreur.message);
+}
+
+document.getElementById("voile").addEventListener("click", function(e) { if (e.target === this) fermerModale(); });
+</script>
+</body>
+</html>
