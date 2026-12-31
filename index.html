@@ -332,8 +332,8 @@ function carteHtml(p) {
   }
   var boutonTel = tel ? '<a class="btn btn-appeler" href="tel:' + tel.replace(/\s+/g, "") + '">&#9742; Appeler</a>' : "";
   var boutonStatut = traite
-    ? '<button class="btn btn-action" onclick="changerStatut(' + p.id + ', 'attente')">&#8635; Remettre en attente</button>'
-    : '<button class="btn btn-action" onclick="changerStatut(' + p.id + ', 'traite')">&#10003; Marquer traité</button>';
+    ? '<button class="btn btn-action" onclick="changerStatut(\'' + p.id + '\', \'attente\')">&#8635; Remettre en attente</button>'
+    : '<button class="btn btn-action" onclick="changerStatut(\'' + p.id + '\', \'traite\')">&#10003; Marquer traité</button>';
   return '<div class="carte' + (traite ? " traite" : "") + '" id="carte-' + p.id + '">' +
     '<div class="carte-haut">' +
       '<div class="carte-nom">' + identite + "</div>" +
@@ -346,8 +346,8 @@ function carteHtml(p) {
     '<div class="carte-actions">' +
       boutonTel +
       boutonStatut +
-      '<button class="btn btn-action" onclick="ouvrirModale(' + p.id + ')">&#9998; Modifier</button>' +
-      '<button class="btn btn-danger" onclick="supprimerPatient(' + p.id + ')">&#128465; Supprimer</button>' +
+      '<button class="btn btn-action" onclick="ouvrirModale(\'' + p.id + '\')">&#9998; Modifier</button>' +
+      '<button class="btn btn-danger" onclick="supprimerPatient(\'' + p.id + '\')">&#128465; Supprimer</button>' +
     "</div>" +
   "</div>";
 }
@@ -373,7 +373,7 @@ function ouvrirModale(id) {
   document.getElementById("f-id").value = "";
   if (id) {
     titre.textContent = "Modifier le patient";
-    var p = patients.find(function(x) { return x.id === id; });
+    var p = patients.find(function(x) { return String(x.id) === String(id); });
     if (!p) return;
     document.getElementById("f-id").value = p.id;
     document.getElementById("f-nom").value = p.nom || "";
