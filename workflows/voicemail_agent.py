@@ -1,8 +1,9 @@
 """Agent de traitement des messages vocaux du répondeur du cabinet.
 
 Lit les e-mails de notification Free Mobile (vms@free-mobile.fr) directement
-dans Gmail via IMAP, télécharge l'audio, le transcrit avec Voxtral, extrait
-les informations du patient et l'enregistre dans la base Supabase.
+dans Gmail via IMAP, dans le dossier « Projets Pro/Messagerie Répondeur Pro »,
+télécharge l'audio, le transcrit avec Voxtral, extrait les informations du
+patient et l'enregistre dans la base Supabase.
 Les messages déjà enregistrés en base ne sont pas retraités.
 """
 
@@ -24,6 +25,7 @@ from pydantic import BaseModel
 logger = logging.getLogger(__name__)
 
 EXPEDITEUR = "vms@free-mobile.fr"
+DOSSIER = "Projets Pro/Messagerie Répondeur Pro"
 
 
 class VoicemailInput(BaseModel):
@@ -53,13 +55,16 @@ def _chercher_messages_bloquant() -> list:
     mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     mail.login(address, password)
     try:
-        statut, donnees = mail.select("INBOX", readonly=True)
+        statut, donnees = mail.select('"' + DOSSIER + '"', readonly=True)
+        if statut != "OK":
+            statut, donnees = mail.select("INBOX", readonly=True)
+            logger.warning("Dossier %s introuvable, repli sur la boîte de réception.", DOSSIER)
         total = int(donnees[0] or b"0") if statut == "OK" else -1
         statut_s, donnees_s = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
         uids = (donnees_s[0] or b"").split()[-20:]
         logger.info(
-            "Diagnostic boîte : compte=%s messages_dans_boite=%d messages_de_lexpediteur=%d",
-            address, total, len((donnees_s[0] or b"").split()),
+            "Diagnostic boîte : compte=%s dossier_consulte=%s messages_dans_dossier=%d messages_de_lexpediteur=%d",
+            address, DOSSIER, total, len((donnees_s[0] or b"").split()),
         )
         entrees = []
         for uid in uids:
@@ -153,7 +158,7 @@ def _marquer_lu_bloquant(uid: str) -> None:
     mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     mail.login(address, password)
     try:
-        mail.select("INBOX")
+        mail.select('"' + DOSSIER + '"')
         mail.uid("store", uid, "+FLAGS", "(\\Seen)")
     finally:
         try:
