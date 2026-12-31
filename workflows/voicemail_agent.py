@@ -32,17 +32,35 @@ class VoicemailInput(BaseModel):
     pass
 
 
+def _decoder(valeur) -> str:
+    if valeur is None:
+        return ""
+    morceaux = email.header.decode_header(valeur)
+    texte = ""
+    for morceau, encodage in morceaux:
+        if isinstance(morceau, bytes):
+            texte += morceau.decode(encodage or "utf-8", errors="replace")
+        else:
+            texte += morceau
+    return texte
+
+
 def _chercher_messages_bloquant() -> list:
     address = os.environ.get("GMAIL_ADDRESS", "")
     password = os.environ.get("GMAIL_APP_PASSWORD", "")
+    if not address or not password:
+        raise ValueError("GMAIL_ADDRESS et GMAIL_APP_PASSWORD doivent être définis.")
     mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     mail.login(address, password)
     try:
-        mail.select("INBOX", readonly=True)
-        statut, donnees = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
-        if statut != "OK":
-            return []
-        uids = (donnees[0] or b"").split()[-20:]
+        statut, donnees = mail.select("INBOX", readonly=True)
+        total = int(donnees[0] or b"0") if statut == "OK" else -1
+        statut_s, donnees_s = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
+        uids = (donnees_s[0] or b"").split()[-20:]
+        logger.info(
+            "Diagnostic boîte : compte=%s messages_dans_boite=%d messages_de_lexpediteur=%d",
+            address, total, len((donnees_s[0] or b"").split()),
+        )
         entrees = []
         for uid in uids:
             statut, msg_donnees = mail.uid("fetch", uid, "(RFC822)")
@@ -84,19 +102,6 @@ def _chercher_messages_bloquant() -> list:
             mail.logout()
         except Exception:
             pass
-
-
-def _decoder(valeur) -> str:
-    if valeur is None:
-        return ""
-    morceaux = email.header.decode_header(valeur)
-    texte = ""
-    for morceau, encodage in morceaux:
-        if isinstance(morceau, bytes):
-            texte += morceau.decode(encodage or "utf-8", errors="replace")
-        else:
-            texte += morceau
-    return texte
 
 
 @workflows.activity(name="chercher-messages-vocaux")
