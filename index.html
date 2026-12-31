@@ -190,6 +190,16 @@
   </div>
 </div>
 
+<div class="voile" id="voile-transcription" onclick="if (event.target === this) fermerTranscription()">
+  <div class="modale">
+    <h2 id="transcription-titre">Message vocal</h2>
+    <div id="transcription-texte" style="background:#f8fafc;border:1px solid var(--bordure);border-radius:10px;padding:14px;font-size:14px;line-height:1.7;white-space:pre-wrap;max-height:320px;overflow:auto"></div>
+    <div class="pied">
+      <button type="button" class="btn btn-secondaire" onclick="fermerTranscription()">Fermer</button>
+    </div>
+  </div>
+</div>
+
 <script>
 "use strict";
 
@@ -402,6 +412,7 @@ function carteHtml(p) {
     '<div class="carte-actions">' +
       boutonTel +
       boutonStatut +
+      (p.transcription ? '<button class="btn btn-action" onclick="voirTranscription(\'' + p.id + '\')">&#128266; Message vocal</button>' : "") +
       '<button class="btn btn-action" onclick="ouvrirModale(\'' + p.id + '\')">&#9998; Modifier</button>' +
       '<button class="btn btn-danger" onclick="supprimerPatient(\'' + p.id + '\')">&#128465; Supprimer</button>' +
     "</div>" +
@@ -447,6 +458,19 @@ function ouvrirModale(id) {
 
 function fermerModale() {
   document.getElementById("voile").classList.remove("ouvert");
+}
+
+function voirTranscription(id) {
+  var p = patients.find(function(x) { return String(x.id) === String(id); });
+  if (!p || !p.transcription) return;
+  var identite = [p.prenom, p.nom].filter(Boolean).join(" ") || "Sans nom";
+  document.getElementById("transcription-titre").textContent = "Message vocal - " + identite;
+  document.getElementById("transcription-texte").textContent = p.transcription;
+  document.getElementById("voile-transcription").classList.add("ouvert");
+}
+
+function fermerTranscription() {
+  document.getElementById("voile-transcription").classList.remove("ouvert");
 }
 
 function soumettreFormulaire(e) {
