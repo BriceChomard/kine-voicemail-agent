@@ -512,7 +512,8 @@ async def traiter_un_message(entree: dict) -> dict:
         fiche["telephone"] = fiche.get("telephone") or entree.get("numero_appelant")
         enregistre = await enregistrer_patient(fiche, transcription, entree)
         sms_envoye = False
-        if isinstance(enregistre, dict) and enregistre.get("telephone") and enregistre.get("id"):
+        categorie = (enregistre.get("categorie") or "rendez-vous") if isinstance(enregistre, dict) else "rendez-vous"
+        if (isinstance(enregistre, dict) and categorie == "rendez-vous" and enregistre.get("telephone") and enregistre.get("id")):
             try:
                 sms_envoye = await envoyer_sms(enregistre["telephone"], MESSAGE_ACCUSE)
                 if sms_envoye:
