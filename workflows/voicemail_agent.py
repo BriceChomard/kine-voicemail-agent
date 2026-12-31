@@ -300,7 +300,7 @@ async def envoyer_sms(numero: str, message: str) -> bool:
 
 
 @workflows.activity(name="maj-champs-patient")
-async def marquer_champs_patient(identifiant, champs: dict) -> None:
+async def marquer_champs_patient(identifiant: str, champs: dict) -> None:
     import httpx
 
     supabase_url = _url_supabase()
