@@ -4,13 +4,18 @@ import asyncio
 import base64
 import email
 import email.header
+import hashlib
 import imaplib
 import json
 import logging
 import os
 import re
 import tempfile
+import time
 from typing import Optional
+
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import mistralai.workflows as workflows
 from pydantic import BaseModel
@@ -210,6 +215,180 @@ async def transcrire_audio(audio_base64: str, nom_fichier: str) -> str:
             os.remove(chemin)
 
 
+LIEN_CONFIRMATION = "https://bricechomard.github.io/kine-voicemail-agent/confirmation.html"
+MESSAGE_ACCUSE = ("Bonjour, votre demande adressee au cabinet de kinesitherapie est bien prise en compte. "
+                  "Nous vous recontacterons des qu'une disponibilite se presentera.")
+MESSAGE_RAPPEL = "Cabinet kine : confirmez votre demande avant vendredi : {lien}"
+
+
+def _maintenant():
+    try:
+        return datetime.now(ZoneInfo("Europe/Paris"))
+    except Exception:
+        return datetime.now(timezone.utc)
+
+
+def _ovh_appeler(methode: str, chemin: str, corps=None):
+    import httpx
+
+    base = "https://eu.api.ovh.com/1.0"
+    url = base + chemin
+    corps_texte = json.dumps(corps, separators=(",", ":")) if corps is not None else ""
+    horodatage = int(time.time())
+    signature = "$1$" + hashlib.sha1(
+        "+".join([
+            os.environ.get("OVH_APPLICATION_SECRET", ""),
+            os.environ.get("OVH_CONSUMER_KEY", ""),
+            methode,
+            url,
+            corps_texte,
+            str(horodatage),
+        ]).encode("utf-8")
+    ).hexdigest()
+    entetes = {
+        "X-Ovh-Application": os.environ.get("OVH_APPLICATION_KEY", ""),
+        "X-Ovh-Consumer": os.environ.get("OVH_CONSUMER_KEY", ""),
+        "X-Ovh-Timestamp": str(horodatage),
+        "X-Ovh-Signature": signature,
+        "Content-Type": "application/json",
+    }
+    with httpx.Client(timeout=30) as http:
+        if methode == "GET":
+            reponse = http.get(url, headers=entetes)
+        else:
+            reponse = http.post(url, headers=entetes, content=corps_texte)
+        if reponse.status_code >= 400:
+            logger.error("OVH a refuse l'appel %s : code=%s corps=%s", chemin, reponse.status_code, reponse.text[:300])
+        reponse.raise_for_status()
+        try:
+            return reponse.json()
+        except Exception:
+            return {}
+
+
+def _normaliser_numero(numero) -> Optional[str]:
+    numero = "".join(caractere for caractere in (numero or "") if caractere.isdigit() or caractere == "+")
+    if not numero:
+        return None
+    if numero.startswith("+33"):
+        return numero
+    if numero.startswith("0"):
+        return "+33" + numero[1:]
+    if numero.startswith("33"):
+        return "+" + numero
+    if not numero.startswith("+"):
+        return None
+    return numero
+
+
+@workflows.activity(name="envoyer-sms")
+async def envoyer_sms(numero: str, message: str) -> bool:
+    service = os.environ.get("OVH_SMS_SERVICE", "").strip()
+    destinataire = _normaliser_numero(numero)
+    if not service or not destinataire:
+        logger.warning("Envoi de SMS impossible : service ou numero manquant.")
+        return False
+    corps = {
+        "message": message,
+        "receivers": [destinataire],
+        "senderForResponse": True,
+        "noStopClause": True,
+    }
+    resultat = await asyncio.to_thread(_ovh_appeler, "POST", "/sms/" + service + "/jobs", corps)
+    logger.info("SMS envoye a %s : %s", destinataire, json.dumps(resultat)[:200])
+    return isinstance(resultat, dict) and bool(resultat)
+
+
+@workflows.activity(name="maj-champs-patient")
+async def marquer_champs_patient(identifiant, champs: dict) -> None:
+    import httpx
+
+    supabase_url = _url_supabase()
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not supabase_url or not supabase_key or not identifiant:
+        return
+    entetes = {
+        "apikey": supabase_key,
+        "Authorization": "Bearer " + supabase_key,
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=30) as http:
+        reponse = await http.patch(
+            supabase_url + "/rest/v1/patients?id=eq." + str(identifiant),
+            headers=entetes,
+            json=champs,
+        )
+        reponse.raise_for_status()
+
+
+@workflows.activity(name="maj-credits-sms")
+async def maj_credits_sms() -> None:
+    import httpx
+
+    service = os.environ.get("OVH_SMS_SERVICE", "").strip()
+    if not service:
+        return
+    infos = await asyncio.to_thread(_ovh_appeler, "GET", "/sms/" + service)
+    restants = infos.get("creditsLeft")
+    if restants is None:
+        return
+    supabase_url = _url_supabase()
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not supabase_url or not supabase_key:
+        return
+    entetes = {
+        "apikey": supabase_key,
+        "Authorization": "Bearer " + supabase_key,
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=30) as http:
+        await http.patch(
+            supabase_url + "/rest/v1/app_config?id=eq.1",
+            headers=entetes,
+            json={"credits_sms": int(restants)},
+        )
+    logger.info("Credits SMS restants mis a jour : %s", restants)
+
+
+@workflows.activity(name="rappel-hebdomadaire")
+async def rappel_hebdomadaire() -> int:
+    import httpx
+
+    supabase_url = _url_supabase()
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not supabase_url or not supabase_key:
+        return 0
+    entetes = {
+        "apikey": supabase_key,
+        "Authorization": "Bearer " + supabase_key,
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=30) as http:
+        reponse = await http.post(
+            supabase_url + "/rest/v1/rpc/patients_a_relancer",
+            headers=entetes,
+            json={},
+        )
+        reponse.raise_for_status()
+        a_relancer = reponse.json() or []
+    envoyes = 0
+    for patient in a_relancer:
+        if not patient.get("telephone") or not patient.get("token"):
+            continue
+        lien = LIEN_CONFIRMATION + "?t=" + str(patient["token"])
+        message = MESSAGE_RAPPEL.format(lien=lien)
+        try:
+            if await envoyer_sms(patient["telephone"], message):
+                await marquer_champs_patient(patient["id"], {"dernier_rappel_le": _maintenant().isoformat()})
+                envoyes += 1
+        except Exception as erreur:
+            logger.warning("Rappel non envoye pour %s : %s", patient.get("id"), erreur)
+    if envoyes:
+        await maj_credits_sms()
+    logger.info("Rappels hebdomadaires envoyes : %d", envoyes)
+    return envoyes
+
+
 EXTRACTION_PROMPT = """Tu es un assistant dans un cabinet de kinésithérapie en France.
 Voici la transcription d'un message laissé sur le répondeur du cabinet par un patient
 qui demande une prise en charge, ainsi que les métadonnées de l'appel.
@@ -279,7 +458,7 @@ async def enregistrer_patient(
         "apikey": supabase_key,
         "Authorization": "Bearer " + supabase_key,
         "Content-Type": "application/json",
-        "Prefer": "return=minimal",
+        "Prefer": "return=representation",
     }
     payload = {
         "nom": fiche.get("nom"),
@@ -309,7 +488,10 @@ async def enregistrer_patient(
             )
         reponse.raise_for_status()
     logger.info("Patient enregistré depuis le message %s.", message_id)
-    return True
+    try:
+        return reponse.json()
+    except Exception:
+        return {}
 
 
 @workflows.activity(name="traiter-un-message")
@@ -329,8 +511,20 @@ async def traiter_un_message(entree: dict) -> dict:
         )
         fiche["telephone"] = fiche.get("telephone") or entree.get("numero_appelant")
         enregistre = await enregistrer_patient(fiche, transcription, entree)
+        sms_envoye = False
+        if isinstance(enregistre, dict) and enregistre.get("telephone") and enregistre.get("id"):
+            try:
+                sms_envoye = await envoyer_sms(enregistre["telephone"], MESSAGE_ACCUSE)
+                if sms_envoye:
+                    await marquer_champs_patient(enregistre["id"], {"accuse_envoye_le": _maintenant().isoformat()})
+            except Exception as erreur_sms:
+                logger.warning("Accuse de reception non envoye : %s", erreur_sms)
+        try:
+            await maj_credits_sms()
+        except Exception as erreur_credits:
+            logger.warning("Mise a jour des credits impossible : %s", erreur_credits)
         await marquer_lu(entree.get("uid"))
-        return {"messageId": message_id, "ok": True, "enregistre": enregistre}
+        return {"messageId": message_id, "ok": True, "enregistre": bool(enregistre), "sms": sms_envoye}
     except Exception as error:
         logger.error("Échec du traitement du message %s : %s", message_id, error)
         return {"messageId": message_id, "ok": False, "erreur": str(error)}
@@ -345,8 +539,15 @@ class VoicemailAgentWorkflow:
         resultats = []
         for entree in nouveaux:
             resultats.append(await traiter_un_message(entree))
+        relances = 0
+        try:
+            if _maintenant().weekday() == 0:
+                relances = await rappel_hebdomadaire()
+        except Exception as erreur:
+            logger.error("Echec du rappel hebdomadaire : %s", erreur)
         return {
             "traites": sum(1 for r in resultats if r.get("ok")),
+            "relances": relances,
             "erreurs": sum(1 for r in resultats if not r.get("ok")),
             "details": resultats,
         }
