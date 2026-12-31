@@ -47,6 +47,16 @@ def _decoder(valeur) -> str:
     return texte
 
 
+def _url_supabase() -> str:
+    """Normalise l'URL Supabase : accepte avec ou sans https, avec ou sans /rest/v1."""
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    if url and not url.startswith("http://") and not url.startswith("https://"):
+        url = "https://" + url
+    if url.endswith("/rest/v1"):
+        url = url[: -len("/rest/v1")]
+    return url
+
+
 def _trouver_dossier(mail) -> Optional[bytes]:
     """Demande à Gmail la liste des dossiers et renvoie le nom brut du dossier des messages vocaux."""
     statut, boites = mail.list()
@@ -146,9 +156,7 @@ async def filtrer_nouveaux(entrees: list) -> list:
 
     if not entrees:
         return []
-    supabase_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
-    if supabase_url and not supabase_url.startswith("http://") and not supabase_url.startswith("https://"):
-        supabase_url = "https://" + supabase_url
+    supabase_url = _url_supabase()
     supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
     if not supabase_url or not supabase_key:
         return entrees
@@ -278,9 +286,7 @@ async def enregistrer_patient(
     """Insère la fiche patient dans Supabase."""
     import httpx
 
-    supabase_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
-    if supabase_url and not supabase_url.startswith("http://") and not supabase_url.startswith("https://"):
-        supabase_url = "https://" + supabase_url
+    supabase_url = _url_supabase()
     supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
     if not supabase_url or not supabase_key:
         raise ValueError("SUPABASE_URL et SUPABASE_SERVICE_KEY doivent être définis.")
