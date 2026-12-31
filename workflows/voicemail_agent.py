@@ -3,6 +3,7 @@
 Lit les e-mails de notification Free Mobile (vms@free-mobile.fr) directement
 dans Gmail via IMAP, télécharge l'audio, le transcrit avec Voxtral, extrait
 les informations du patient et l'enregistre dans la base Supabase.
+Les messages déjà enregistrés en base ne sont pas retraités.
 """
 
 import asyncio
@@ -22,7 +23,6 @@ from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
-LABEL_TRAITE = "Agent traite"
 EXPEDITEUR = "vms@free-mobile.fr"
 
 
@@ -32,29 +32,6 @@ class VoicemailInput(BaseModel):
     pass
 
 
-def _imap_connexion() -> imaplib.IMAP4_SSL:
-    address = os.environ.get("GMAIL_ADDRESS", "")
-    password = os.environ.get("GMAIL_APP_PASSWORD", "")
-    if not address or not password:
-        raise ValueError("GMAIL_ADDRESS et GMAIL_APP_PASSWORD doivent être définis.")
-    mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
-    mail.login(address, password)
-    return mail
-
-
-def _decoder(valeur) -> str:
-    if valeur is None:
-        return ""
-    morceaux = email.header.decode_header(valeur)
-    texte = ""
-    for morceau, encodage in morceaux:
-        if isinstance(morceau, bytes):
-            texte += morceau.decode(encodage or "utf-8", errors="replace")
-        else:
-            texte += morceau
-    return texte
-
-
 def _chercher_messages_bloquant() -> list:
     address = os.environ.get("GMAIL_ADDRESS", "")
     password = os.environ.get("GMAIL_APP_PASSWORD", "")
@@ -62,7 +39,7 @@ def _chercher_messages_bloquant() -> list:
     mail.login(address, password)
     try:
         mail.select("INBOX", readonly=True)
-        statut, donnees = mail.uid("search", None, '(UNSEEN FROM "' + EXPEDITEUR + '")')
+        statut, donnees = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
         if statut != "OK":
             return []
         uids = (donnees[0] or b"").split()[-20:]
@@ -109,12 +86,60 @@ def _chercher_messages_bloquant() -> list:
             pass
 
 
+def _decoder(valeur) -> str:
+    if valeur is None:
+        return ""
+    morceaux = email.header.decode_header(valeur)
+    texte = ""
+    for morceau, encodage in morceaux:
+        if isinstance(morceau, bytes):
+            texte += morceau.decode(encodage or "utf-8", errors="replace")
+        else:
+            texte += morceau
+    return texte
+
+
 @workflows.activity(name="chercher-messages-vocaux")
 async def chercher_messages_vocaux() -> list:
-    """Recherche les e-mails de notification non lus et charge tout leur contenu."""
+    """Recherche tous les e-mails de notification et charge tout leur contenu."""
     entrees = await asyncio.to_thread(_chercher_messages_bloquant)
-    logger.info("Messages vocaux non lus trouvés : %d", len(entrees))
+    logger.info("Messages vocaux trouvés dans la boîte : %d", len(entrees))
     return entrees
+
+
+@workflows.activity(name="filtrer-nouveaux")
+async def filtrer_nouveaux(entrees: list) -> list:
+    """Ne garde que les messages dont l'identifiant n'est pas déjà en base."""
+    import httpx
+
+    if not entrees:
+        return []
+    supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not supabase_url or not supabase_key:
+        return entrees
+    headers = {
+        "apikey": supabase_key,
+        "Authorization": "Bearer " + supabase_key,
+        "Content-Type": "application/json",
+    }
+    nouveaux = []
+    async with httpx.AsyncClient(timeout=30) as http:
+        for entree in entrees:
+            deja_la = False
+            try:
+                r = await http.post(
+                    supabase_url + "/rest/v1/rpc/message_deja_traite",
+                    headers=headers,
+                    json={"p_message_id": entree.get("messageId") or ""},
+                )
+                deja_la = r.status_code == 200 and r.json() is True
+            except Exception as error:
+                logger.warning("Vérification de doublon impossible : %s", error)
+            if not deja_la:
+                nouveaux.append(entree)
+    logger.info("Messages vocaux réellement nouveaux : %d", len(nouveaux))
+    return nouveaux
 
 
 def _marquer_lu_bloquant(uid: str) -> None:
@@ -134,7 +159,7 @@ def _marquer_lu_bloquant(uid: str) -> None:
 
 @workflows.activity(name="marquer-lu")
 async def marquer_lu(uid: str) -> None:
-    """Marque le message comme lu pour ne plus le retraiter."""
+    """Marque le message comme lu pour le distinguer visuellement."""
     await asyncio.to_thread(_marquer_lu_bloquant, uid)
 
 
@@ -215,7 +240,7 @@ async def enregistrer_patient(
     transcription: str,
     metadata: dict,
 ) -> bool:
-    """Insère la fiche patient dans Supabase, ou marque le message en doublon."""
+    """Insère la fiche patient dans Supabase."""
     import httpx
 
     supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -230,38 +255,29 @@ async def enregistrer_patient(
         "Content-Type": "application/json",
         "Prefer": "return=minimal",
     }
+    payload = {
+        "nom": fiche.get("nom"),
+        "prenom": fiche.get("prenom"),
+        "telephone": fiche.get("telephone") or metadata.get("numero_appelant"),
+        "pathologie": fiche.get("pathologie"),
+        "disponibilites": fiche.get("disponibilites"),
+        "date_demande": (metadata.get("date_message") or "")[:10] or None,
+        "statut": "nouveau",
+        "ajoute_par": "Agent vocal",
+        "transcription": transcription,
+        "message_id": message_id,
+        "metadata_appel": json.dumps(metadata, ensure_ascii=False),
+    }
+    payload = {k: v for k, v in payload.items() if v is not None}
     async with httpx.AsyncClient(timeout=30) as http:
-        doublon = await http.post(
-            supabase_url + "/rest/v1/rpc/message_deja_traite",
-            headers=headers,
-            json={"p_message_id": message_id},
-        )
-        if doublon.status_code == 200 and doublon.json() is True:
-            logger.info("Message %s déjà traité, ignoré.", message_id)
-            return False
-
-        payload = {
-            "nom": fiche.get("nom"),
-            "prenom": fiche.get("prenom"),
-            "telephone": fiche.get("telephone") or metadata.get("numero_appelant"),
-            "pathologie": fiche.get("pathologie"),
-            "disponibilites": fiche.get("disponibilites"),
-            "date_demande": (metadata.get("date_message") or "")[:10] or None,
-            "statut": "nouveau",
-            "ajoute_par": "Agent vocal",
-            "transcription": transcription,
-            "message_id": message_id,
-            "metadata_appel": json.dumps(metadata, ensure_ascii=False),
-        }
-        payload = {k: v for k, v in payload.items() if v is not None}
         reponse = await http.post(
             supabase_url + "/rest/v1/patients",
             headers=headers,
             json=payload,
         )
         reponse.raise_for_status()
-        logger.info("Patient enregistré depuis le message %s.", message_id)
-        return True
+    logger.info("Patient enregistré depuis le message %s.", message_id)
+    return True
 
 
 @workflows.activity(name="traiter-un-message")
@@ -294,8 +310,9 @@ class VoicemailAgentWorkflow:
     @workflows.workflow.entrypoint
     async def run(self, input: VoicemailInput) -> dict:
         entrees = await chercher_messages_vocaux()
+        nouveaux = await filtrer_nouveaux(entrees)
         resultats = []
-        for entree in entrees:
+        for entree in nouveaux:
             resultats.append(await traiter_un_message(entree))
         return {
             "traites": sum(1 for r in resultats if r.get("ok")),
