@@ -146,8 +146,10 @@ async def filtrer_nouveaux(entrees: list) -> list:
 
     if not entrees:
         return []
-    supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
-    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "")
+    supabase_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    if supabase_url and not supabase_url.startswith("http://") and not supabase_url.startswith("https://"):
+        supabase_url = "https://" + supabase_url
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
     if not supabase_url or not supabase_key:
         return entrees
     headers = {
@@ -276,8 +278,10 @@ async def enregistrer_patient(
     """Insère la fiche patient dans Supabase."""
     import httpx
 
-    supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
-    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "")
+    supabase_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    if supabase_url and not supabase_url.startswith("http://") and not supabase_url.startswith("https://"):
+        supabase_url = "https://" + supabase_url
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
     if not supabase_url or not supabase_key:
         raise ValueError("SUPABASE_URL et SUPABASE_SERVICE_KEY doivent être définis.")
 
