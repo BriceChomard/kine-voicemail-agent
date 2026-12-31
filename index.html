@@ -7,9 +7,9 @@
 <title>Liste d'attente - Cabinet de kinésithérapie</title>
 <style>
   :root {
-    --bleu: #2563eb;
-    --bleu-fonce: #1e40af;
-    --fond: #f4f6fa;
+    --bleu: #0284c7;
+    --bleu-fonce: #075985;
+    --fond: #eef6fb;
     --carte: #ffffff;
     --texte: #1f2937;
     --gris: #6b7280;
@@ -25,7 +25,7 @@
   }
   .conteneur { max-width: 900px; margin: 0 auto; padding: 16px; }
 
-  .porte { max-width: 400px; margin: 8vh auto; background: var(--carte); border-radius: 14px; padding: 32px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
+  .porte { max-width: 400px; margin: 8vh auto; background: var(--carte); border-radius: 18px; padding: 32px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
   .porte h1 { font-size: 20px; margin-bottom: 4px; }
   .porte p.sous { color: var(--gris); font-size: 13px; margin-bottom: 20px; }
   .porte label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
@@ -52,16 +52,21 @@
   .onglets { display: flex; gap: 4px; background: #e2e8f0; border-radius: 9px; padding: 4px; }
   .onglets button { border: none; background: transparent; padding: 8px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--gris); }
   .onglets button.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  select#tri { padding: 10px 12px; border: 1px solid var(--bordure); border-radius: 10px; background: var(--carte); font-size: 13px; color: var(--texte); }
   .compteur { color: var(--gris); font-size: 13px; }
 
   .liste { display: flex; flex-direction: column; gap: 12px; padding-bottom: 90px; }
-  .carte { background: var(--carte); border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 4px rgba(0,0,0,.06); border-left: 4px solid var(--bleu); }
+  .carte { background: var(--carte); border-radius: 16px; padding: 16px 18px; box-shadow: 0 1px 4px rgba(0,0,0,.06); border-left: 4px solid var(--bleu); }
   .carte.traite { border-left-color: var(--vert); opacity: .85; }
   .carte-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
   .carte-nom { font-size: 16px; font-weight: 700; }
   .badge { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
   .badge.attente { background: #fef3c7; color: var(--orange); }
   .badge.traite { background: #dcfce7; color: var(--vert); }
+  .badge.osteo { background: #e0f2fe; color: #075985; }
+  .carte.osteo { border-left: 6px solid #0284c7; background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 28%); }
+  .carte-infos .dispo { background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 10px; padding: 6px 10px; margin-top: 4px; color: #075985; }
+  .carte-infos .dispo strong { color: #075985; }
   .carte-infos { margin-top: 8px; font-size: 14px; color: var(--gris); line-height: 1.55; }
   .carte-infos strong { color: var(--texte); font-weight: 600; }
   .carte-infos .tel { color: var(--bleu); font-weight: 600; }
@@ -80,7 +85,7 @@
 
   .voile { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: none; align-items: flex-start; justify-content: center; padding: 4vh 16px; z-index: 50; overflow-y: auto; }
   .voile.ouvert { display: flex; }
-  .modale { background: var(--carte); border-radius: 14px; padding: 26px; width: 100%; max-width: 460px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .modale { background: var(--carte); border-radius: 18px; padding: 26px; width: 100%; max-width: 460px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
   .modale h2 { font-size: 18px; margin-bottom: 16px; }
   .modale label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
   .modale input, .modale textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--bordure); border-radius: 8px; font-size: 14px; font-family: inherit; }
@@ -140,6 +145,11 @@
       <button id="ong-attente" class="actif" onclick="changerOnglet('attente')">En attente</button>
       <button id="ong-traite" onclick="changerOnglet('traite')">Historique</button>
     </div>
+    <select id="tri" onchange="afficher()" title="Ordre d'affichage">
+      <option value="recent">Plus récents d'abord</option>
+      <option value="ancien">Plus anciens d'abord</option>
+      <option value="nom">Nom (A à Z)</option>
+    </select>
     <div class="recherche">
       <input id="recherche" type="search" placeholder="Rechercher un nom, un téléphone..." oninput="afficher()">
     </div>
@@ -302,6 +312,15 @@ function afficher() {
     var global = ((p.nom || "") + " " + (p.prenom || "") + " " + (p.telephone || "") + " " + (p.pathologie || "")).toLowerCase();
     return global.indexOf(q) !== -1;
   });
+  var tri = document.getElementById("tri").value;
+  filtres.sort(function(a, b) {
+    if (tri === "nom") {
+      return ((a.nom || "") + (a.prenom || "")).localeCompare((b.nom || "") + (b.prenom || ""), "fr");
+    }
+    var da = new Date(a.created_at || 0).getTime();
+    var db = new Date(b.created_at || 0).getTime();
+    return tri === "ancien" ? da - db : db - da;
+  });
   document.getElementById("compteur").textContent = filtres.length + (filtres.length > 1 ? " patients" : " patient");
   if (filtres.length === 0) {
     zone.innerHTML = ongletActif === "attente"
@@ -321,10 +340,11 @@ function echapper(s) {
 function carteHtml(p) {
   var identite = echapper([p.prenom, p.nom].filter(Boolean).join(" ")) || "Sans nom";
   var traite = p.statut === "traite";
+  var osteo = /ost[ée]?o/i.test((p.pathologie || "") + " " + (p.notes || "") + " " + (p.disponibilites || ""));
   var tel = echapper(p.telephone || "");
   var infos = "";
   if (p.pathologie) infos += '<div><strong>Pathologie :</strong> ' + echapper(p.pathologie) + "</div>";
-  if (p.disponibilites) infos += '<div><strong>Disponibilités :</strong> ' + echapper(p.disponibilites) + "</div>";
+  if (p.disponibilites) infos += '<div class="dispo"><strong>&#128197; Disponibilités :</strong> ' + echapper(p.disponibilites) + "</div>";
   if (p.notes) infos += '<div><strong>Notes :</strong> ' + echapper(p.notes) + "</div>";
   if (p.created_at) {
     var d = new Date(p.created_at);
@@ -334,10 +354,13 @@ function carteHtml(p) {
   var boutonStatut = traite
     ? '<button class="btn btn-action" onclick="changerStatut(\'' + p.id + '\', \'attente\')">&#8635; Remettre en attente</button>'
     : '<button class="btn btn-action" onclick="changerStatut(\'' + p.id + '\', \'traite\')">&#10003; Marquer traité</button>';
-  return '<div class="carte' + (traite ? " traite" : "") + '" id="carte-' + p.id + '">' +
+  return '<div class="carte' + (traite ? " traite" : "") + (osteo ? " osteo" : "") + '" id="carte-' + p.id + '">' +
     '<div class="carte-haut">' +
       '<div class="carte-nom">' + identite + "</div>" +
-      '<span class="badge ' + (traite ? "traite" : "attente") + '">' + (traite ? "Traité" : "En attente") + "</span>" +
+      '<div>' +
+        (osteo ? '<span class="badge osteo">Ostéopathie</span>&nbsp;' : "") +
+        '<span class="badge ' + (traite ? "traite" : "attente") + '">' + (traite ? "Traité" : "En attente") + "</span>" +
+      "</div>" +
     "</div>" +
     '<div class="carte-infos">' +
       (tel ? '<div class="tel">&#9742; ' + tel + "</div>" : "") +
