@@ -64,6 +64,7 @@
   .badge.attente { background: #fef3c7; color: var(--orange); }
   .badge.traite { background: #dcfce7; color: var(--vert); }
   .badge.osteo { background: #e0f2fe; color: #075985; }
+  .badge.autre { background: #f5f3ff; color: #6d28d9; }
   .carte.osteo { border-left: 6px solid #0284c7; background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 28%); }
   .carte-infos .dispo { background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 10px; padding: 6px 10px; margin-top: 4px; color: #075985; }
   .carte-infos .dispo strong { color: #075985; }
@@ -142,7 +143,8 @@
 <div class="conteneur" id="ecran-app" style="display:none">
   <div class="outils">
     <div class="onglets">
-      <button id="ong-attente" class="actif" onclick="changerOnglet('attente')">En attente</button>
+      <button id="ong-attente" class="actif" onclick="changerOnglet('attente')">Rendez-vous</button>
+      <button id="ong-autres" onclick="changerOnglet('autres')">Autres demandes</button>
       <button id="ong-traite" onclick="changerOnglet('traite')">Historique</button>
     </div>
     <select id="tri" onchange="afficher()" title="Ordre d'affichage">
@@ -298,6 +300,7 @@ function rafraichir() {
 function changerOnglet(onglet) {
   ongletActif = onglet;
   document.getElementById("ong-attente").className = onglet === "attente" ? "actif" : "";
+  document.getElementById("ong-autres").className = onglet === "autres" ? "actif" : "";
   document.getElementById("ong-traite").className = onglet === "traite" ? "actif" : "";
   afficher();
 }
@@ -306,8 +309,10 @@ function afficher() {
   var q = document.getElementById("recherche").value.trim().toLowerCase();
   var zone = document.getElementById("liste");
   var filtres = patients.filter(function(p) {
-    var bonStatut = ongletActif === "attente" ? (p.statut !== "traite" && p.statut !== "retire") : p.statut === "traite";
+    var bonStatut = ongletActif === "traite" ? p.statut === "traite" : (p.statut !== "traite" && p.statut !== "retire");
     if (!bonStatut) return false;
+    if (ongletActif === "attente") return ["information", "administratif", "autre"].indexOf(p.categorie) === -1;
+    if (ongletActif === "autres") return ["information", "administratif", "autre"].indexOf(p.categorie) !== -1;
     if (!q) return true;
     var global = ((p.nom || "") + " " + (p.prenom || "") + " " + (p.telephone || "") + " " + (p.pathologie || "")).toLowerCase();
     return global.indexOf(q) !== -1;
@@ -324,7 +329,9 @@ function afficher() {
   document.getElementById("compteur").textContent = filtres.length + (filtres.length > 1 ? " patients" : " patient");
   if (filtres.length === 0) {
     zone.innerHTML = ongletActif === "attente"
-      ? '<div class="vide">Aucun patient en attente.</div>'
+      ? '<div class="vide">Aucune demande de rendez-vous en attente.</div>'
+      : ongletActif === "autres"
+      ? '<div class="vide">Aucune autre demande pour le moment.</div>'
       : '<div class="vide">Aucun patient traité pour le moment.</div>';
     return;
   }
@@ -341,6 +348,7 @@ function carteHtml(p) {
   var identite = echapper([p.prenom, p.nom].filter(Boolean).join(" ")) || "Sans nom";
   var traite = p.statut === "traite";
   var osteo = /ost[ée]?o/i.test((p.pathologie || "") + " " + (p.notes || "") + " " + (p.disponibilites || ""));
+  var catLabel = { information: "Information", administratif: "Administratif", autre: "Autre" }[p.categorie] || null;
   var tel = echapper(p.telephone || "");
   var infos = "";
   if (p.pathologie) infos += '<div><strong>Pathologie :</strong> ' + echapper(p.pathologie) + "</div>";
@@ -362,6 +370,7 @@ function carteHtml(p) {
     '<div class="carte-haut">' +
       '<div class="carte-nom">' + identite + "</div>" +
       '<div>' +
+        (catLabel ? '<span class="badge autre">' + catLabel + '</span>&nbsp;' : "") +
         (osteo ? '<span class="badge osteo">Ostéopathie</span>&nbsp;' : "") +
         '<span class="badge ' + (traite ? "traite" : "attente") + '">' + (traite ? "Traité" : "En attente") + "</span>" +
       "</div>" +
