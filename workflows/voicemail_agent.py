@@ -25,7 +25,8 @@ from pydantic import BaseModel
 logger = logging.getLogger(__name__)
 
 EXPEDITEUR = "vms@free-mobile.fr"
-DOSSIER = "Projets Pro/Messagerie Répondeur Pro"
+# Nom du dossier au format IMAP « modified UTF-7 » : le é s'écrit &AOA-
+DOSSIER_IMAP = b'"Projets Pro/Messagerie R&AOA-pondeur Pro"'
 
 
 class VoicemailInput(BaseModel):
@@ -55,16 +56,16 @@ def _chercher_messages_bloquant() -> list:
     mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     mail.login(address, password)
     try:
-        statut, donnees = mail.select('"' + DOSSIER + '"', readonly=True)
+        statut, donnees = mail.select(DOSSIER_IMAP, readonly=True)
         if statut != "OK":
             statut, donnees = mail.select("INBOX", readonly=True)
-            logger.warning("Dossier %s introuvable, repli sur la boîte de réception.", DOSSIER)
+            logger.warning("Dossier Messagerie Répondeur Pro introuvable, repli sur la boîte de réception.")
         total = int(donnees[0] or b"0") if statut == "OK" else -1
         statut_s, donnees_s = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
         uids = (donnees_s[0] or b"").split()[-20:]
         logger.info(
-            "Diagnostic boîte : compte=%s dossier_consulte=%s messages_dans_dossier=%d messages_de_lexpediteur=%d",
-            address, DOSSIER, total, len((donnees_s[0] or b"").split()),
+            "Diagnostic boîte : compte=%s messages_dans_dossier=%d messages_de_lexpediteur=%d",
+            address, total, len((donnees_s[0] or b"").split()),
         )
         entrees = []
         for uid in uids:
@@ -158,7 +159,9 @@ def _marquer_lu_bloquant(uid: str) -> None:
     mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     mail.login(address, password)
     try:
-        mail.select('"' + DOSSIER + '"')
+        statut, _ = mail.select(DOSSIER_IMAP)
+        if statut != "OK":
+            mail.select("INBOX")
         mail.uid("store", uid, "+FLAGS", "(\\Seen)")
     finally:
         try:
