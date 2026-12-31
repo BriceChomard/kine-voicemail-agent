@@ -306,7 +306,7 @@ function afficher() {
   var q = document.getElementById("recherche").value.trim().toLowerCase();
   var zone = document.getElementById("liste");
   var filtres = patients.filter(function(p) {
-    var bonStatut = ongletActif === "attente" ? p.statut !== "traite" : p.statut === "traite";
+    var bonStatut = ongletActif === "attente" ? (p.statut !== "traite" && p.statut !== "retire") : p.statut === "traite";
     if (!bonStatut) return false;
     if (!q) return true;
     var global = ((p.nom || "") + " " + (p.prenom || "") + " " + (p.telephone || "") + " " + (p.pathologie || "")).toLowerCase();
@@ -349,6 +349,10 @@ function carteHtml(p) {
   if (p.created_at) {
     var d = new Date(p.created_at);
     infos += '<div class="date">Ajouté le ' + d.toLocaleDateString("fr-FR") + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + "</div>";
+  }
+  if (p.confirmation_le) {
+    var dc = new Date(p.confirmation_le);
+    infos += '<div class="date" style="color:#16a34a">&#10003; Demande confirmée par le patient le ' + dc.toLocaleDateString("fr-FR") + "</div>";
   }
   var boutonTel = tel ? '<a class="btn btn-appeler" href="tel:' + tel.replace(/\s+/g, "") + '">&#9742; Appeler</a>' : "";
   var boutonStatut = traite
