@@ -1,11 +1,4 @@
-"""Agent de traitement des messages vocaux du répondeur du cabinet.
-
-Lit les e-mails de notification Free Mobile (vms@free-mobile.fr) directement
-dans Gmail via IMAP, dans le dossier « Projets Pro/Messagerie Répondeur Pro »,
-télécharge l'audio, le transcrit avec Voxtral, extrait les informations du
-patient et l'enregistre dans la base Supabase.
-Les messages déjà enregistrés en base ne sont pas retraités.
-"""
+"""Agent de traitement des messages vocaux du répondeur du cabinet."""
 
 import asyncio
 import base64
@@ -29,8 +22,6 @@ MOTIF_DOSSIER = "Messagerie"
 
 
 class VoicemailInput(BaseModel):
-    """Aucun paramètre nécessaire : l'agent découvre seul les nouveaux messages."""
-
     pass
 
 
@@ -48,7 +39,6 @@ def _decoder(valeur) -> str:
 
 
 def _url_supabase() -> str:
-    """Normalise l'URL Supabase : accepte avec ou sans https, avec ou sans /rest/v1."""
     url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
     if url and not url.startswith("http://") and not url.startswith("https://"):
         url = "https://" + url
@@ -58,7 +48,6 @@ def _url_supabase() -> str:
 
 
 def _trouver_dossier(mail) -> Optional[bytes]:
-    """Demande à Gmail la liste des dossiers et renvoie le nom brut du dossier des messages vocaux."""
     statut, boites = mail.list()
     if statut != "OK":
         return None
@@ -91,13 +80,8 @@ def _chercher_messages_bloquant() -> list:
             dossier = b"INBOX"
             logger.warning("Dossier des messages vocaux introuvable, repli sur la boîte de réception.")
         statut, donnees = mail.select(dossier, readonly=True)
-        total = int(donnees[0] or b"0") if statut == "OK" else -1
         statut_s, donnees_s = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
         uids = (donnees_s[0] or b"").split()[-20:]
-        logger.info(
-            "Diagnostic boîte : compte=%s dossier=%s messages_dans_dossier=%d messages_de_lexpediteur=%d",
-            address, dossier.decode("ascii", errors="replace"), total, len((donnees_s[0] or b"").split()),
-        )
         entrees = []
         for uid in uids:
             statut, msg_donnees = mail.uid("fetch", uid, "(RFC822)")
@@ -119,7 +103,6 @@ def _chercher_messages_bloquant() -> list:
                         audio_nom = nom
                         audio_b64 = base64.b64encode(charge).decode("ascii")
             appelant = re.search(r"De\s*:\s*([0-9+ ]+)", corps)
-            pour = re.search(r"Pour\s*:\s*([0-9+ ]+)", corps)
             le = re.search(r"Le\s*:\s*([\d\-: ]+)", corps)
             duree = re.search(r"Duree?\s*:\s*(\d+)", corps, re.IGNORECASE)
             entrees.append({
@@ -127,7 +110,6 @@ def _chercher_messages_bloquant() -> list:
                 "messageId": message.get("Message-ID") or uid.decode("ascii"),
                 "corps": corps.strip(),
                 "numero_appelant": appelant.group(1).strip() if appelant else None,
-                "numero_cabinet": pour.group(1).strip() if pour else None,
                 "date_message": le.group(1).strip() if le else None,
                 "duree_secondes": int(duree.group(1)) if duree else None,
                 "attachmentName": audio_nom,
@@ -143,7 +125,6 @@ def _chercher_messages_bloquant() -> list:
 
 @workflows.activity(name="chercher-messages-vocaux")
 async def chercher_messages_vocaux() -> list:
-    """Recherche tous les e-mails de notification et charge tout leur contenu."""
     entrees = await asyncio.to_thread(_chercher_messages_bloquant)
     logger.info("Messages vocaux trouvés dans la boîte : %d", len(entrees))
     return entrees
@@ -151,7 +132,6 @@ async def chercher_messages_vocaux() -> list:
 
 @workflows.activity(name="filtrer-nouveaux")
 async def filtrer_nouveaux(entrees: list) -> list:
-    """Ne garde que les messages dont l'identifiant n'est pas déjà en base."""
     import httpx
 
     if not entrees:
@@ -175,6 +155,8 @@ async def filtrer_nouveaux(entrees: list) -> list:
                     headers=headers,
                     json={"p_message_id": entree.get("messageId") or ""},
                 )
+                if r.status_code != 200:
+                    logger.warning("RPC message_deja_traite code=%s corps=%s", r.status_code, r.text[:300])
                 deja_la = r.status_code == 200 and r.json() is True
             except Exception as error:
                 logger.warning("Vérification de doublon impossible : %s", error)
@@ -202,13 +184,11 @@ def _marquer_lu_bloquant(uid: str) -> None:
 
 @workflows.activity(name="marquer-lu")
 async def marquer_lu(uid: str) -> None:
-    """Marque le message comme lu pour le distinguer visuellement."""
     await asyncio.to_thread(_marquer_lu_bloquant, uid)
 
 
 @workflows.activity(name="transcrire-audio")
 async def transcrire_audio(audio_base64: str, nom_fichier: str) -> str:
-    """Écrit l'audio reçu dans un fichier temporaire et le transcrit avec Voxtral."""
     from mistralai.client import Mistral
 
     chemin = os.path.join(tempfile.gettempdir(), (nom_fichier or "message.wav").replace("/", "_"))
@@ -255,7 +235,6 @@ async def extraire_informations(
     telephone: Optional[str],
     date_message: Optional[str],
 ) -> dict:
-    """Extrait les champs structurés de la transcription."""
     from mistralai.client import Mistral
 
     api_key = os.environ.get("MISTRAL_API_KEY")
@@ -283,7 +262,6 @@ async def enregistrer_patient(
     transcription: str,
     metadata: dict,
 ) -> bool:
-    """Insère la fiche patient dans Supabase."""
     import httpx
 
     supabase_url = _url_supabase()
@@ -318,6 +296,11 @@ async def enregistrer_patient(
             headers=headers,
             json=payload,
         )
+        if reponse.status_code >= 400:
+            logger.error(
+                "Supabase a refusé l'insertion : code=%s corps=%s",
+                reponse.status_code, reponse.text[:500],
+            )
         reponse.raise_for_status()
     logger.info("Patient enregistré depuis le message %s.", message_id)
     return True
@@ -325,7 +308,6 @@ async def enregistrer_patient(
 
 @workflows.activity(name="traiter-un-message")
 async def traiter_un_message(entree: dict) -> dict:
-    """Traite un message vocal complet, sans interrompre les autres en cas d'erreur."""
     message_id = entree.get("messageId") or ""
     try:
         transcription = ""
