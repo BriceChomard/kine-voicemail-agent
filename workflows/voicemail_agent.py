@@ -225,6 +225,11 @@ Extrais les informations au format JSON avec exactement ces clés :
 - "prenom" : prénom (null si absent)
 - "pathologie" : motif ou pathologie mentionnée (null si absent)
 - "disponibilites" : disponibilités mentionnées (null si absent)
+- "categorie" : classe de l'appel, à choisir parmi exactement :
+  "rendez-vous" (demande de rendez-vous ou de prise en charge),
+  "information" (question ou demande de renseignement),
+  "administratif" (démarche administrative, certificat, renouvellement),
+  "autre" (tout le reste) ; mets "rendez-vous" en cas de doute
 - "commentaires" : toute autre information utile (chaîne vide sinon)
 Ne devine jamais une information absente : mets null. Réponds uniquement par le JSON."""
 
@@ -282,6 +287,7 @@ async def enregistrer_patient(
         "telephone": fiche.get("telephone") or metadata.get("numero_appelant"),
         "pathologie": fiche.get("pathologie"),
         "disponibilites": fiche.get("disponibilites"),
+        "categorie": fiche.get("categorie") or "rendez-vous",
         "date_demande": (metadata.get("date_message") or "")[:10] or None,
         "statut": "nouveau",
         "ajoute_par": "Agent vocal",
