@@ -25,8 +25,7 @@ from pydantic import BaseModel
 logger = logging.getLogger(__name__)
 
 EXPEDITEUR = "vms@free-mobile.fr"
-# Nom du dossier au format IMAP « modified UTF-7 » : le é s'écrit &AOA-
-DOSSIER_IMAP = b'"Projets Pro/Messagerie R&AOA-pondeur Pro"'
+MOTIF_DOSSIER = "Messagerie"
 
 
 class VoicemailInput(BaseModel):
@@ -48,6 +47,27 @@ def _decoder(valeur) -> str:
     return texte
 
 
+def _trouver_dossier(mail) -> Optional[bytes]:
+    """Demande à Gmail la liste des dossiers et renvoie le nom brut du dossier des messages vocaux."""
+    statut, boites = mail.list()
+    if statut != "OK":
+        return None
+    for ligne in boites or []:
+        if not ligne:
+            continue
+        trouve = re.search(rb'"/" ("(?:[^"\\]|\\.)*")', ligne)
+        if not trouve:
+            continue
+        nom_brut = trouve.group(1)
+        try:
+            nom_lisible = nom_brut.decode("ascii", errors="ignore")
+        except Exception:
+            nom_lisible = ""
+        if MOTIF_DOSSIER in nom_lisible:
+            return nom_brut
+    return None
+
+
 def _chercher_messages_bloquant() -> list:
     address = os.environ.get("GMAIL_ADDRESS", "")
     password = os.environ.get("GMAIL_APP_PASSWORD", "")
@@ -56,16 +76,17 @@ def _chercher_messages_bloquant() -> list:
     mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     mail.login(address, password)
     try:
-        statut, donnees = mail.select(DOSSIER_IMAP, readonly=True)
-        if statut != "OK":
-            statut, donnees = mail.select("INBOX", readonly=True)
-            logger.warning("Dossier Messagerie Répondeur Pro introuvable, repli sur la boîte de réception.")
+        dossier = _trouver_dossier(mail)
+        if dossier is None:
+            dossier = b"INBOX"
+            logger.warning("Dossier des messages vocaux introuvable, repli sur la boîte de réception.")
+        statut, donnees = mail.select(dossier, readonly=True)
         total = int(donnees[0] or b"0") if statut == "OK" else -1
         statut_s, donnees_s = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
         uids = (donnees_s[0] or b"").split()[-20:]
         logger.info(
-            "Diagnostic boîte : compte=%s messages_dans_dossier=%d messages_de_lexpediteur=%d",
-            address, total, len((donnees_s[0] or b"").split()),
+            "Diagnostic boîte : compte=%s dossier=%s messages_dans_dossier=%d messages_de_lexpediteur=%d",
+            address, dossier.decode("ascii", errors="replace"), total, len((donnees_s[0] or b"").split()),
         )
         entrees = []
         for uid in uids:
@@ -159,9 +180,8 @@ def _marquer_lu_bloquant(uid: str) -> None:
     mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     mail.login(address, password)
     try:
-        statut, _ = mail.select(DOSSIER_IMAP)
-        if statut != "OK":
-            mail.select("INBOX")
+        dossier = _trouver_dossier(mail) or b"INBOX"
+        mail.select(dossier)
         mail.uid("store", uid, "+FLAGS", "(\\Seen)")
     finally:
         try:
