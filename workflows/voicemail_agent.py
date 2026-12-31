@@ -13,7 +13,6 @@ import re
 import tempfile
 from typing import Any, Optional
 
-import httpx
 import mistralai.workflows as workflows
 from mistralai.workflows.plugins.mistralai.connectors import (
     ConnectorClient,
@@ -208,6 +207,8 @@ async def enregistrer_patient(
     metadata: dict,
 ) -> bool:
     """Insère la fiche patient dans Supabase, ou marque le message en doublon."""
+    import httpx
+
     supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
     supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "")
     if not supabase_url or not supabase_key:
