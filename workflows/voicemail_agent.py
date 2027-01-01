@@ -216,8 +216,8 @@ async def transcrire_audio(audio_base64: str, nom_fichier: str) -> str:
 
 
 LIEN_CONFIRMATION = "https://bricechomard.github.io/kine-voicemail-agent/confirmation.html"
-MESSAGE_ACCUSE = ("Bonjour, votre demande adressee au cabinet de kinesitherapie est bien prise en compte. "
-                  "Nous vous recontacterons des qu'une disponibilite se presentera.")
+MESSAGE_ACCUSE = ("Bonjour, le cabinet de soins a recu votre demande. Nous vous rappellerons "
+                  "des qu'un creneau se libere. Merci de votre patience")
 MESSAGE_RAPPEL = "Cabinet kine : confirmez votre demande avant vendredi : {lien}"
 
 
