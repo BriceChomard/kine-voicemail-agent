@@ -342,11 +342,14 @@ async def maj_credits_sms() -> None:
         "Content-Type": "application/json",
     }
     async with httpx.AsyncClient(timeout=30) as http:
-        await http.patch(
+        reponse_patch = await http.patch(
             supabase_url + "/rest/v1/app_config?id=eq.1",
             headers=entetes,
             json={"credits_sms": int(restants)},
         )
+        if reponse_patch.status_code >= 400:
+            logger.error("Ecriture du solde SMS refusee (code %s) : verifier que la colonne credits_sms existe.", reponse_patch.status_code)
+            return
     logger.info("Credits SMS restants mis a jour : %s", restants)
 
 
