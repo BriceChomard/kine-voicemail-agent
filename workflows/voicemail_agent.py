@@ -451,6 +451,7 @@ Extrais les informations au format JSON avec exactement ces clés :
 - "nom" : nom de famille du patient (null si absent)
 - "prenom" : prénom (null si absent)
 - "pathologie" : motif ou pathologie mentionnée (null si absent)
+  Regle : si le patient demande de l'ostéopathie (meme s'il dit « osteo », « ostéo » ou « ostéopathie »), mets exactement « Ostéopathie »
 - "disponibilites" : disponibilités mentionnées (null si absent)
 - "categorie" : classe de l'appel, à choisir parmi exactement :
   "rendez-vous" (demande de rendez-vous ou de prise en charge),
