@@ -673,6 +673,18 @@ class VoicemailAgentWorkflow:
             logger.warning("Icone iOS non verifiee : %s", erreur_icone)
         entrees = await chercher_messages_vocaux()
         nouveaux = await filtrer_nouveaux(entrees)
+        deja_traites = [
+            entree_deja for entree_deja in entrees
+            if entree_deja.get("messageId") not in {n.get("messageId") for n in nouveaux}
+        ]
+        for entree_deja in deja_traites:
+            if not entree_deja.get("uid"):
+                continue
+            try:
+                await marquer_lu(entree_deja["uid"])
+                logger.info("Message deja traite marque lu : %s", entree_deja.get("messageId"))
+            except Exception as erreur_lu:
+                logger.warning("Marquage lu du message %s impossible : %s", entree_deja.get("messageId"), erreur_lu)
         resultats = []
         for entree in nouveaux:
             resultats.append(await traiter_un_message(entree))
