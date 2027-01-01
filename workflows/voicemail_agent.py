@@ -356,6 +356,49 @@ async def maj_credits_sms() -> None:
 BUCKET_AUDIO = "messages-vocaux"
 
 
+
+@workflows.activity(name="assurer-icone")
+async def assurer_icone() -> str:
+    import base64
+    import httpx
+
+    supabase_url = _url_supabase()
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not supabase_url or not supabase_key:
+        return ""
+    url_publique = supabase_url + "/storage/v1/object/public/" + BUCKET_AUDIO + "/icon-ios.png"
+
+    def _envoyer():
+        entetes = {
+            "apikey": supabase_key,
+            "Authorization": "Bearer " + supabase_key,
+            "Content-Type": "image/png",
+        }
+        with httpx.Client(timeout=30) as http:
+            existante = http.head(url_publique)
+            if existante.status_code < 400:
+                return url_publique
+            http.post(
+                supabase_url + "/storage/v1/bucket",
+                headers={"apikey": supabase_key, "Authorization": "Bearer " + supabase_key, "Content-Type": "application/json"},
+                json={"name": BUCKET_AUDIO, "public": True},
+            )
+            donnees = base64.b64decode(ICONE_IOS_B64)
+            reponse = http.post(
+                supabase_url + "/storage/v1/object/" + BUCKET_AUDIO + "/icon-ios.png",
+                headers=entetes,
+                content=donnees,
+            )
+            if reponse.status_code >= 400:
+                logger.error("Icone iOS non stockee : %s", reponse.text[:200])
+                return ""
+            logger.info("Icone iOS deposee dans le stockage.")
+            return url_publique
+
+    return await asyncio.to_thread(_envoyer)
+
+
+
 @workflows.activity(name="stocker-audio")
 async def stocker_audio(message_id: str, audio_base64: str) -> str:
     import base64
@@ -591,6 +634,10 @@ async def traiter_un_message(entree: dict) -> dict:
 class VoicemailAgentWorkflow:
     @workflows.workflow.entrypoint
     async def run(self, input: VoicemailInput) -> dict:
+        try:
+            await assurer_icone()
+        except Exception as erreur_icone:
+            logger.warning("Icone iOS non verifiee : %s", erreur_icone)
         entrees = await chercher_messages_vocaux()
         nouveaux = await filtrer_nouveaux(entrees)
         resultats = []
