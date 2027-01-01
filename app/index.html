@@ -344,6 +344,33 @@ function changerOnglet(onglet) {
   afficher();
 }
 
+function copierTexte(texte) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(texte).catch(function() {});
+    return;
+  }
+  var zone = document.createElement("textarea");
+  zone.value = texte;
+  zone.style.position = "fixed";
+  zone.style.opacity = "0";
+  document.body.appendChild(zone);
+  zone.focus();
+  zone.select();
+  document.execCommand("copy");
+  document.body.removeChild(zone);
+}
+
+function afficherAide(texte) {
+  var existant = document.getElementById("aide-toast");
+  if (existant) existant.remove();
+  var toast = document.createElement("div");
+  toast.id = "aide-toast";
+  toast.textContent = texte;
+  toast.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#075985;color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;max-width:90%;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.3)";
+  document.body.appendChild(toast);
+  setTimeout(function() { toast.remove(); }, 8000);
+}
+
 function afficherFileEnvoi() {
   var zone = document.getElementById("file-envoi");
   var aEnvoyer = patients.filter(function(p) {
@@ -384,8 +411,15 @@ function envoyerSmsManuel(id) {
   }
   api("patients?id=eq." + id, { method: "PATCH", body: JSON.stringify({ [champ]: new Date().toISOString() }) })
     .then(function() {
-      var encode = encodeURIComponent(message);
-      window.location.href = "sms:" + numero + "?body=" + encode + "&body=" + encode;
+      var ios = /iP(hone|ad|od)/i.test(navigator.userAgent);
+      if (ios) {
+        copierTexte(message);
+        afficherAide("Message copié : dans Messages, appui long puis Coller, puis Envoyer.");
+        window.location.href = "sms:" + numero;
+      } else {
+        var encode = encodeURIComponent(message);
+        window.location.href = "sms:" + numero + "?body=" + encode + "&body=" + encode;
+      }
       rafraichir();
     })
     .catch(alerter);
