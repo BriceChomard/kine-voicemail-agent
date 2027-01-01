@@ -85,7 +85,7 @@ def _chercher_messages_bloquant() -> list:
             dossier = b"INBOX"
             logger.warning("Dossier des messages vocaux introuvable, repli sur la boîte de réception.")
         statut, donnees = mail.select(dossier, readonly=True)
-        statut_s, donnees_s = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '")')
+        statut_s, donnees_s = mail.uid("search", None, '(FROM "' + EXPEDITEUR + '" UNSEEN)')
         uids = (donnees_s[0] or b"").split()[-20:]
         entrees = []
         for uid in uids:
