@@ -349,10 +349,6 @@ function changerOnglet(onglet) {
 }
 
 function copierTexte(texte) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(texte).catch(function() {});
-    return;
-  }
   var zone = document.createElement("textarea");
   zone.value = texte;
   zone.style.position = "fixed";
@@ -360,8 +356,12 @@ function copierTexte(texte) {
   document.body.appendChild(zone);
   zone.focus();
   zone.select();
-  document.execCommand("copy");
+  var ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
   document.body.removeChild(zone);
+  if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(texte).catch(function() {});
+  }
 }
 
 function afficherAide(texte) {
@@ -405,6 +405,7 @@ function envoyerSmsManuel(id) {
   if (!p || !p.telephone) return;
   var numero = String(p.telephone).replace(/[\s.\-()]/g, "");
   if (numero.indexOf("0") === 0 && numero.length === 10) numero = "+33" + numero.substring(1);
+  var ios = /iP(hone|ad|od)/i.test(navigator.userAgent);
   var message, champ;
   if (!p.accuse_envoye_le) {
     message = "Bonjour, l'Espace Santé MEDIKERJEAN a bien reçu votre demande. Nous vous rappellerons dès qu'un créneau se libère. Un lien de confirmation suivra chaque lundi.";
@@ -413,11 +414,12 @@ function envoyerSmsManuel(id) {
     message = "MEDIKERJEAN: Pour rester sur la liste d'attente : https://bricechomard.github.io/kine-voicemail-agent/confirmation.html?t=" + (p.token || "");
     champ = "dernier_rappel_le";
   }
+  if (ios) {
+    copierTexte(message);
+  }
   api("patients?id=eq." + id, { method: "PATCH", body: JSON.stringify({ [champ]: new Date().toISOString() }) })
     .then(function() {
-      var ios = /iP(hone|ad|od)/i.test(navigator.userAgent);
       if (ios) {
-        copierTexte(message);
         afficherAide("Message copié : dans Messages, appui long puis Coller, puis Envoyer.");
         window.location.href = "sms:" + numero;
       } else {
