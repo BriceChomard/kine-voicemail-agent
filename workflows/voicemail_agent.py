@@ -350,6 +350,11 @@ async def maj_credits_sms() -> None:
     logger.info("Credits SMS restants mis a jour : %s", restants)
 
 
+@workflows.activity(name="jour-semaine")
+async def jour_semaine() -> int:
+    return _maintenant().weekday()
+
+
 @workflows.activity(name="rappel-hebdomadaire")
 async def rappel_hebdomadaire() -> int:
     import httpx
@@ -487,6 +492,15 @@ async def enregistrer_patient(
                 reponse.status_code, reponse.text[:500],
             )
         reponse.raise_for_status()
+        if message_id:
+            try:
+                await http.post(
+                    supabase_url + "/rest/v1/messages_traites",
+                    headers=headers,
+                    json={"message_id": message_id},
+                )
+            except Exception as erreur:
+                logger.warning("Trace du message non enregistree : %s", erreur)
     logger.info("Patient enregistré depuis le message %s.", message_id)
     try:
         return reponse.json()
@@ -542,7 +556,7 @@ class VoicemailAgentWorkflow:
             resultats.append(await traiter_un_message(entree))
         relances = 0
         try:
-            if _maintenant().weekday() == 0:
+            if await jour_semaine() == 0:
                 relances = await rappel_hebdomadaire()
         except Exception as erreur:
             logger.error("Echec du rappel hebdomadaire : %s", erreur)
