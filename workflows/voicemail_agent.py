@@ -95,18 +95,10 @@ def _chercher_messages_bloquant() -> list:
             brut = msg_donnees[0][1]
             message = email.message_from_bytes(brut)
             corps = ""
-            audio_nom = None
-            audio_b64 = None
             for partie in message.walk():
                 if partie.get_content_type() == "text/plain" and not corps:
                     charge = partie.get_payload(decode=True)
                     corps = charge.decode("utf-8", errors="replace") if charge else ""
-                nom = _decoder(partie.get_filename())
-                if nom and nom.lower().endswith(".wav") and audio_b64 is None:
-                    charge = partie.get_payload(decode=True)
-                    if charge:
-                        audio_nom = nom
-                        audio_b64 = base64.b64encode(charge).decode("ascii")
             appelant = re.search(r"De\s*:\s*([0-9+ ]+)", corps)
             le = re.search(r"Le\s*:\s*([\d\-: ]+)", corps)
             duree = re.search(r"Duree?\s*:\s*(\d+)", corps, re.IGNORECASE)
@@ -117,8 +109,6 @@ def _chercher_messages_bloquant() -> list:
                 "numero_appelant": appelant.group(1).strip() if appelant else None,
                 "date_message": le.group(1).strip() if le else None,
                 "duree_secondes": int(duree.group(1)) if duree else None,
-                "attachmentName": audio_nom,
-                "audio_base64": audio_b64,
             })
         return entrees
     finally:
@@ -133,6 +123,41 @@ async def chercher_messages_vocaux() -> list:
     entrees = await asyncio.to_thread(_chercher_messages_bloquant)
     logger.info("Messages vocaux trouvés dans la boîte : %d", len(entrees))
     return entrees
+
+
+def _charger_audio_bloquant(uid: str) -> dict:
+    address = os.environ.get("GMAIL_ADDRESS", "").strip()
+    password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+    if not uid or not address or not password:
+        return {}
+    mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
+    mail.login(address, password)
+    try:
+        dossier = _trouver_dossier(mail)
+        if dossier is None:
+            dossier = b"INBOX"
+        mail.select(dossier, readonly=True)
+        statut, msg_donnees = mail.uid("fetch", uid.encode("ascii"), "(RFC822)")
+        if statut != "OK" or not msg_donnees or not msg_donnees[0]:
+            return {}
+        message = email.message_from_bytes(msg_donnees[0][1])
+        for partie in message.walk():
+            nom = _decoder(partie.get_filename())
+            if nom and nom.lower().endswith(".wav"):
+                charge = partie.get_payload(decode=True)
+                if charge:
+                    return {"attachmentName": nom, "audio_base64": base64.b64encode(charge).decode("ascii")}
+        return {}
+    finally:
+        try:
+            mail.logout()
+        except Exception:
+            pass
+
+
+@workflows.activity(name="charger-audio")
+async def charger_audio(uid: str) -> dict:
+    return await asyncio.to_thread(_charger_audio_bloquant, uid)
 
 
 @workflows.activity(name="filtrer-nouveaux")
@@ -598,10 +623,15 @@ async def traiter_un_message(entree: dict) -> dict:
     message_id = entree.get("messageId") or ""
     try:
         transcription = ""
-        if entree.get("audio_base64"):
+        audio = {}
+        try:
+            audio = await charger_audio(entree.get("uid") or "")
+        except Exception as erreur_audio:
+            logger.warning("Audio du message %s indisponible : %s", message_id, erreur_audio)
+        if isinstance(audio, dict) and audio.get("audio_base64"):
             transcription = await transcrire_audio(
-                entree["audio_base64"],
-                entree.get("attachmentName") or "message.wav",
+                audio["audio_base64"],
+                audio.get("attachmentName") or "message.wav",
             )
         fiche = await extraire_informations(
             transcription,
@@ -614,9 +644,9 @@ async def traiter_un_message(entree: dict) -> dict:
         categorie = (enregistre.get("categorie") or "rendez-vous") if isinstance(enregistre, dict) else "rendez-vous"
         if (isinstance(enregistre, dict) and categorie == "rendez-vous" and enregistre.get("telephone") and enregistre.get("id")):
             logger.info("Accuse de reception differe a la file d'envoi manuelle (patient %s).", enregistre.get("id"))
-        if isinstance(enregistre, dict) and enregistre.get("id") and entree.get("audio_base64"):
+        if isinstance(enregistre, dict) and enregistre.get("id") and isinstance(audio, dict) and audio.get("audio_base64"):
             try:
-                url_audio = await stocker_audio(message_id, entree["audio_base64"])
+                url_audio = await stocker_audio(message_id, audio["audio_base64"])
                 if url_audio:
                     await marquer_champs_patient(enregistre["id"], {"audio_url": url_audio})
                     logger.info("Audio du message %s stocke.", message_id)
