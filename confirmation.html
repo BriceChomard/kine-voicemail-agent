@@ -9,7 +9,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #eef6fb; color: #1f2937; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .carte { background: #fff; border-radius: 18px; padding: 36px 28px; max-width: 430px; width: 100%; box-shadow: 0 6px 24px rgba(2,132,199,.12); text-align: center; }
-  .logo { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 16px; box-shadow: 0 0 0 4px #e0f2fe; }
+  .logo { height: 64px; width: auto; display: block; margin: 0 auto 16px; }
   h1 { font-size: 19px; margin-bottom: 8px; }
   p { font-size: 14px; color: #6b7280; line-height: 1.6; margin-bottom: 10px; }
   .btn { display: block; width: 100%; border: none; border-radius: 12px; padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div class="carte">
-  <img class="logo" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCACgAKADASIAAhEBAxEB/8QAHAABAAICAwEAAAAAAAAAAAAAAAYHBAUBAgMI/8QAOhAAAQMDAAgBCwMCBwAAAAAAAQACAwQFEQYSISIxQVFhcRMUMkJSgZGhscHRBxUjM2IkQ1NysuHw/8QAGwEBAAIDAQEAAAAAAAAAAAAAAAQFAgMGAQf/xAAsEQACAgEDAwIFBAMAAAAAAAAAAQIDEQQSIQUxQRNRIjJhgcEGoeHwI0LR/9oADAMBAAIRAxEAPwD6pREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAWBVXm20smpUV1Ox/NpkGQoTpnpPLNUSUFvkLIGEtkkYcF55gHp9VDFTanqyrk4VLOPJd6Xo7sip2vGfBeVLVQVcflKaaOZntMcHBeypay3Se017KmBxwD/Izk9vMFXPE9skbXsOWuAIPYqXodatVF8YaIeu0L0klzlM7IiKcQAiIgCIiAIiIAiIgCIiAIiIAsG+1LqOzVs7Nj44nFp6HGxZyx7hTNraGopnnDZWOYT0yOKwsTcGo9zOtpTTl2yUf4osiupJ6GrkpqphZMw4IPPuOyx1w7Ti8M7tNSWUcta57gxgJc46oA5kq8aKIwUcEJOTGxrPgMKC6D6NS+cR3G4RljGb0Mbhgk+0RyHRWAuk6TppVwdk+MnNdY1MbZquHOAiIrcpgiIgCIiAIiIAiIgCIiAIi1d/vdNZabyk515Xf04mna8/Yd1hOca4uUnhIzrrlZJRgstmxnmjgidJNI2ONu0uccAe9R+o0zs8Mmo2aSX+6OMkfFV5erzWXefXq5NwHcibsYzwH3WmqqyClGZ5WtPs8SfcqK7rE3LFK4+p0Gn6JFr/K237IumP9o0jpRJqQ1cbTjebvMPTqF3o7Fa6KQSU1FCyQcHausR4Eqk9H9MprddR+3xjVmBjcZeB6HA6Lbe4X253DPnNZKWH1GHUb8Ap2mvhfH1JwW48t6PqK5emp4g/r+C2a28W6iz51WwRkeqXgn4DatPUab2iIkRunm/2R4HzwqsRSXc/BnDo1K+Zt/sWM79QKPO7RVJHctH3WVR6c2uZ4bM2enz6z2ZaPeCVV6Lz1ZG19J07WEmvuXvDLHPE2WF7ZI3DLXNOQQu6hn6Yvlda6tjyTCybczyJGT9vipmpEXuWTnNTT6Fsq85wERFkaAiIgCIiAIiix6+sp7fSS1VbMyGCMaznvOAAjeOWepOTwu5i3+7wWegdUTbzzuxxg7Xu6fkqmb9fPK1UlTcJted/BjdpA5ADkFgaZ6Zz3y4ySUwdFTt3YtbiG+HInmoi4lziXEknaSea5rW3y1M8f6r9/qd10ro3oQ32/M/wC4NpW3uomy2D+Fnba4+9aokuJLiSTxJRdJJGRDMjw0dyo8YpcRRfxjCpccIzLWM3GmA/1ApmoZo/UU0lzjJmYAwF20428B9VMhtAI4K00kHGDbRWayyM5ra88HKIilEUL2oqWatqoqemYXzSHVa0f+4LmipJ66pZT0sbpZn8Gj6noO6tTRXR2Kywa7y2SteMPk5Aey3t9VnCDkyFrdbDTR95eEZ9htsdptkNJGdYtGXu9px4lbBEUtLHByM5OcnKXdhERemIREQBEWq0jvMVlt5nkAfK7dijz6TvwOa8bxyzOEJWSUIrLYv98pbLTeUqDrSu/pxNO8/wDA7qjNPtJay81Qhnk3GnW8m30WdAPythe7pNM6eurZDJKRnb8mjoFA5Hukkc95y5xyT3VTrtQ8bF5O36N0uFD9SXMl5/4dURFUnSHBOASeAUenldNK57jx4dgpA8ZY4dQQo41pc4NA2k4U3SLOWVHVJNbV45Nlao8RvkPrHAW5oq+oo3fwvOpzY7a0rCiYI42sHBowsmlppqqTUp43PdzxwHieS6WurEFDBy07cSc84JZbblDXNw3cmHFhPzHVSawaPVt5kBhb5OmB3p3jd93UqI2qxNppGTVL9eVpyGtOGg/dXboff4rnTCmkayKribtY0Ya5vVo+oWNmglBb/Bon15NenXzL38GxsdlpLNT+TpWZe705XbXP8fwtkiLWljhFVOcpycpPLCIi9MQiIgCIiAKodM7g+vv9RknyUDjDGOgHE+85+St5VxpZopWC4T1dvjM8Mzi9zG+kwnjs5jPRarU2uC06TZXC1ubw8cFW6TVG9FTtPDfd9vutEsy5CaWumkdFIMuIGWngNgXgymnecMhld4MK5u6zfNyPodMVXWkeSLPitFbJ/kFo6vICzoNHnHBqJwB0YM/MrS5xXk9lfXHuzRLxttkqqitkkigcYwd1x2N29+ysCyaOw1NdDTUsIkmkOA6Te1RzPgFZGlmjkcdgpzQs3qFuCANrmcXHxzt+Kt+iwVt26Xy/k5j9Q9TUKlCpfF+CoKHR2NmHVkhkPsM2D48St5DFHDGGQsaxg5NGAu6LtoVxh8qPnl2osueZsL2pKiWkqY6ineWSxnWa4LxRZtZNJcdhukd3tsdTHhrvRkZ7LuYWxVW6D3Q2+7thkdinqcRu6B3qn7e9WkqXUVelPC7FnTZvjkIiLQbQiIgCIiALCvU/m1orJgcGOF7h442LNWp0saXaN3EN4+RcVrubjXJr2ZtpSlZFP3RTwJAxkpk9UPFcLhzuguQCSAASTsAC4VhaFaMGnLLhcWYm4xROHof3Hv25eKk6bTT1M9kfv9CNqtVDTQ3y+y9zY6FWH9qpDPUt/wAbMN4ew3k38/8ASkpAIwdoRF11NUaKEOyOOuuldN2T7sq7TGwutVYZqdp8ymO7j1Hez+FHFd1ZTQ1lNJT1LA+KQYc0qrdJdH57NMXDWko3Hclxw7O6H6q602oU1tl3Ku+na90exo0RFMIxyCQcg4PI9Fc1kq/P7TSVJ9KSMF3jwPzyqYVqaBlx0ZptbhrPx4axULXR+BMlaV/E0SBERVZOCIiAIiIAvOohZUU8kMgyyRpY4diML0ReNZ4Z6njlFL3m1VNpq3w1LHaoO5JjdeORB+y6W611txkDKOmkk6uAw0eJOxXU5ocMOAI7rkAAYHBUr6LDdndx/fJdrrc9mNvPv8Ax/JFdGdEoba5lTWls9WNrRjcjPbqe6lSIramiFEdkFhFRdfO+W+x5iREW01BdZomTROjlY18bhh3XDIIXZEBBr5oTlzpbQ8AHb5CQ/8AF32PxUPrLbW0by2qqZoz1LDj48FdKKZXrJxWJckeemjLlcFNWy01tynbHSwPIJ2vc0hre5Ktu10bLfb4KWI5bE0Nz1PM/FZSLXfqHdx2RlVSqwiIo5uCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiID/9k=" alt="Logo du Cabinet KERJEAN">
+  <img id="logo-img" class="logo" alt="Logo du Cabinet KERJEAN" alt="Logo du Cabinet KERJEAN">
   <h1>Cabinet de kinésithérapie KERJEAN</h1>
   <p style="font-size:12px;font-weight:600;letter-spacing:.5px;color:#075985;text-transform:uppercase;margin-bottom:14px">Votre demande de rendez-vous</p>
   <p id="texte">Merci de confirmer que vous souhaitez toujours figurer sur la liste d'attente du cabinet. Votre réponse nous aide à proposer les disponibilités au plus vite.</p>
@@ -92,6 +92,12 @@ function repondre(reponse) {
       zoneResultat.style.display = "block";
     });
 }
+function chargerLogo() {
+  fetch("https://bricechomard.github.io/kine-voicemail-agent/picto.png").then(function(r) { return r.text(); }).then(function(t) {
+    document.getElementById("logo-img").src = "data:image/png;base64," + t.trim();
+  }).catch(function() {});
+}
+chargerLogo();
 </script>
 </body>
 </html>
