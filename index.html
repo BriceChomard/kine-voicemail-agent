@@ -167,6 +167,7 @@
     </div>
     <span class="compteur" id="compteur"></span>
   </div>
+  <div id="file-envoi" style="display:none;background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:14px;margin-bottom:14px"></div>
   <div id="liste" class="liste"></div>
 </div>
 
@@ -343,7 +344,55 @@ function changerOnglet(onglet) {
   afficher();
 }
 
+function afficherFileEnvoi() {
+  var zone = document.getElementById("file-envoi");
+  var aEnvoyer = patients.filter(function(p) {
+    if (p.statut !== "attente") return false;
+    if ((p.categorie || "rendez-vous") !== "rendez-vous") return false;
+    if (!p.accuse_envoye_le) return true;
+    var dernier = p.dernier_rappel_le ? new Date(p.dernier_rappel_le).getTime() : 0;
+    return Date.now() - dernier > 13 * 86400000;
+  });
+  if (aEnvoyer.length === 0) {
+    zone.style.display = "none";
+    zone.innerHTML = "";
+    return;
+  }
+  zone.style.display = "block";
+  zone.innerHTML = "<h3 style=\"margin:0 0 8px;font-size:14px;color:#9a3412\">SMS à envoyer (" + aEnvoyer.length + ")</h3>" +
+    aEnvoyer.map(function(p) {
+      var type = p.accuse_envoye_le ? "rappel" : "accusé de réception";
+      var identite = [p.prenom, p.nom].filter(Boolean).join(" ") || "Sans nom";
+      return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #fed7aa">' +
+        '<div style="flex:1;min-width:0"><strong>' + echapper(identite) + '</strong> <span style="color:#9a3412;font-size:12px">(' + type + ')</span></div>' +
+        '<button class="btn btn-primaire" style="padding:8px 14px;font-size:13px" onclick="envoyerSmsManuel(\'' + p.id + '\')">Envoyer</button></div>';
+    }).join("");
+}
+
+function envoyerSmsManuel(id) {
+  var p = patients.find(function(x) { return String(x.id) === String(id); });
+  if (!p || !p.telephone) return;
+  var numero = String(p.telephone).replace(/[\s.\-()]/g, "");
+  if (numero.indexOf("0") === 0 && numero.length === 10) numero = "+33" + numero.substring(1);
+  var message, champ;
+  if (!p.accuse_envoye_le) {
+    message = "Bonjour, l'Espace Santé MEDIKERJEAN a bien reçu votre demande. Nous vous rappellerons dès qu'un créneau se libère. Un lien de confirmation suivra chaque lundi.";
+    champ = "accuse_envoye_le";
+  } else {
+    message = "MEDIKERJEAN: Pour rester sur la liste d'attente : https://bricechomard.github.io/kine-voicemail-agent/confirmation.html?t=" + (p.token || "");
+    champ = "dernier_rappel_le";
+  }
+  api("patients?id=eq." + id, { method: "PATCH", body: JSON.stringify({ [champ]: new Date().toISOString() }) })
+    .then(function() {
+      var encode = encodeURIComponent(message);
+      window.location.href = "sms:" + numero + "?body=" + encode + "&body=" + encode;
+      rafraichir();
+    })
+    .catch(alerter);
+}
+
 function afficher() {
+  afficherFileEnvoi();
   var q = document.getElementById("recherche").value.trim().toLowerCase();
   var zone = document.getElementById("liste");
   var filtres = patients.filter(function(p) {
