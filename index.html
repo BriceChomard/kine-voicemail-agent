@@ -68,9 +68,9 @@
   .badge { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
   .badge.attente { background: #fef3c7; color: var(--orange); }
   .badge.traite { background: #dcfce7; color: var(--vert); }
-  .badge.osteo { background: #e0f2fe; color: #075985; }
+  .badge.osteo { background: #dc2626; color: #ffffff; font-weight: 700; }
   .badge.autre { background: #f5f3ff; color: #6d28d9; }
-  .carte.osteo { border-left: 6px solid #0284c7; background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 28%); }
+  .carte.osteo { border-left: 6px solid #dc2626; background: linear-gradient(90deg, #fef2f2 0%, #ffffff 28%); }
   .carte-infos .dispo { background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 10px; padding: 6px 10px; margin-top: 4px; color: #075985; }
   .carte-infos .dispo strong { color: #075985; }
   .carte-infos { margin-top: 8px; font-size: 14px; color: var(--gris); line-height: 1.55; }
@@ -384,7 +384,7 @@ function echapper(s) {
 function carteHtml(p) {
   var identite = echapper([p.prenom, p.nom].filter(Boolean).join(" ")) || "Sans nom";
   var traite = p.statut === "traite";
-  var osteo = /ost[ée]?o/i.test((p.pathologie || "") + " " + (p.notes || "") + " " + (p.disponibilites || ""));
+  var osteo = /ost[ée]?o/i.test((p.pathologie || "") + " " + (p.notes || "") + " " + (p.disponibilites || "") + " " + (p.transcription || ""));
   var catLabel = { information: "Information", administratif: "Administratif", autre: "Autre" }[p.categorie] || null;
   var tel = echapper(p.telephone || "");
   var infos = "";
