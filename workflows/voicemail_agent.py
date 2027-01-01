@@ -350,6 +350,49 @@ async def maj_credits_sms() -> None:
     logger.info("Credits SMS restants mis a jour : %s", restants)
 
 
+BUCKET_AUDIO = "messages-vocaux"
+
+
+@workflows.activity(name="stocker-audio")
+async def stocker_audio(message_id: str, audio_base64: str) -> str:
+    import base64
+    import httpx
+
+    supabase_url = _url_supabase()
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not supabase_url or not supabase_key or not audio_base64 or not message_id:
+        return ""
+
+    def _envoyer():
+        entetes = {
+            "apikey": supabase_key,
+            "Authorization": "Bearer " + supabase_key,
+            "Content-Type": "application/octet-stream",
+        }
+        entetes_json = {
+            "apikey": supabase_key,
+            "Authorization": "Bearer " + supabase_key,
+            "Content-Type": "application/json",
+        }
+        nom_objet = re.sub(r"[^A-Za-z0-9_.-]", "_", message_id) + ".wav"
+        donnees = base64.b64decode(audio_base64)
+        with httpx.Client(timeout=60) as http:
+            http.post(
+                supabase_url + "/storage/v1/bucket",
+                headers=entetes_json,
+                json={"name": BUCKET_AUDIO, "public": True},
+            )
+            reponse = http.post(
+                supabase_url + "/storage/v1/object/" + BUCKET_AUDIO + "/" + nom_objet,
+                headers=entetes,
+                content=donnees,
+            )
+            reponse.raise_for_status()
+        return supabase_url + "/storage/v1/object/public/" + BUCKET_AUDIO + "/" + nom_objet
+
+    return await asyncio.to_thread(_envoyer)
+
+
 @workflows.activity(name="jour-semaine")
 async def jour_semaine() -> int:
     return _maintenant().weekday()
@@ -537,6 +580,14 @@ async def traiter_un_message(entree: dict) -> dict:
                     await marquer_champs_patient(enregistre["id"], {"accuse_envoye_le": _maintenant().isoformat()})
             except Exception as erreur_sms:
                 logger.warning("Accuse de reception non envoye : %s", erreur_sms)
+        if isinstance(enregistre, dict) and enregistre.get("id") and entree.get("audio_base64"):
+            try:
+                url_audio = await stocker_audio(message_id, entree["audio_base64"])
+                if url_audio:
+                    await marquer_champs_patient(enregistre["id"], {"audio_url": url_audio})
+                    logger.info("Audio du message %s stocke.", message_id)
+            except Exception as erreur_audio:
+                logger.warning("Audio non stocke : %s", erreur_audio)
         try:
             await maj_credits_sms()
         except Exception as erreur_credits:
