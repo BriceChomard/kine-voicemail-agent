@@ -450,7 +450,7 @@ async def enregistrer_patient(
     fiche: dict,
     transcription: str,
     metadata: dict,
-) -> bool:
+) -> dict:
     import httpx
 
     supabase_url = _url_supabase()
@@ -503,9 +503,12 @@ async def enregistrer_patient(
                 logger.warning("Trace du message non enregistree : %s", erreur)
     logger.info("Patient enregistré depuis le message %s.", message_id)
     try:
-        return reponse.json()
+        donnees = reponse.json()
     except Exception:
         return {}
+    if isinstance(donnees, list) and donnees:
+        donnees = donnees[0]
+    return donnees if isinstance(donnees, dict) else {}
 
 
 @workflows.activity(name="traiter-un-message")
