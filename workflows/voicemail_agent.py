@@ -394,7 +394,7 @@ async def assurer_icone() -> str:
     supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
     if not supabase_url or not supabase_key:
         return ""
-    url_publique = supabase_url + "/storage/v1/object/public/" + BUCKET_AUDIO + "/icon-ios-v3.png"
+    url_publique = supabase_url + "/storage/v1/object/public/" + BUCKET_AUDIO + "/icon-ios-v4.png"
 
     def _envoyer():
         entetes = {
@@ -413,7 +413,7 @@ async def assurer_icone() -> str:
             )
             donnees = base64.b64decode(ICONE_IOS_B64)
             reponse = http.post(
-                supabase_url + "/storage/v1/object/" + BUCKET_AUDIO + "/icon-ios-v3.png",
+                supabase_url + "/storage/v1/object/" + BUCKET_AUDIO + "/icon-ios-v4.png",
                 headers=entetes,
                 content=donnees,
             )
