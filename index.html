@@ -43,6 +43,9 @@
   .entete-barre .conteneur { display: flex; justify-content: space-between; align-items: center; padding-top: 0; padding-bottom: 0; }
   .entete-barre h1 { font-size: 18px; font-weight: 700; }
   .entete-barre .actions { display: flex; gap: 8px; align-items: center; }
+  .entete-marque { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo-chip { background: #ffffff; border-radius: 10px; padding: 5px; flex: none; display: flex; }
+  .logo-chip img { height: 34px; width: 34px; display: block; }
   .sms-box { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .sms-box.faible { background: #dc2626; border-color: #b91c1c; }
   .btn-mini { background: rgba(255,255,255,.15); color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
@@ -134,7 +137,10 @@
 
 <entete class="entete-barre">
   <div class="conteneur">
-    <h1>Liste d'attente du cabinet</h1>
+    <div class="entete-marque">
+      <span class="logo-chip"><img id="logo-app" alt="Logo du cabinet"></span>
+      <h1>Liste d'attente du cabinet</h1>
+    </div>
     <div class="actions">
       <div class="sms-box" id="sms-box" style="display:none" title="Crédits SMS restants"></div>
       <button class="btn-mini" onclick="rafraichir()">Actualiser</button>
@@ -499,6 +505,13 @@ function alerter(erreur) {
 }
 
 document.getElementById("voile").addEventListener("click", function(e) { if (e.target === this) fermerModale(); });
+function chargerLogoApp() {
+  fetch("https://bricechomard.github.io/kine-voicemail-agent/picto.png").then(function(r) { return r.text(); }).then(function(t) {
+    var logo = document.getElementById("logo-app");
+    if (logo) logo.src = "data:image/png;base64," + t.trim();
+  }).catch(function() {});
+}
+chargerLogoApp();
 </script>
 </body>
 </html>
