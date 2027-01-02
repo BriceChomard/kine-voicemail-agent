@@ -313,12 +313,25 @@ async def envoyer_sms(numero: str, message: str) -> bool:
     if not service or not destinataire:
         logger.warning("Envoi de SMS impossible : service ou numero manquant.")
         return False
-    corps = {
-        "message": message,
-        "receivers": [destinataire],
-        "senderForResponse": True,
-        "noStopClause": True,
-    }
+    expediteur = None
+    try:
+        liste_expediteurs = await asyncio.to_thread(_ovh_appeler, "GET", "/sms/" + service + "/senders")
+        if isinstance(liste_expediteurs, list):
+            for candidat in liste_expediteurs:
+                if isinstance(candidat, dict) and candidat.get("sender"):
+                    expediteur = candidat["sender"]
+                    break
+                if isinstance(candidat, str) and candidat:
+                    expediteur = candidat
+                    break
+    except Exception as erreur_expediteurs:
+        logger.warning("Liste des expediteurs OVH indisponible : %s", erreur_expediteurs)
+    corps = {"message": message, "receivers": [destinataire], "noStopClause": True}
+    if expediteur:
+        corps["sender"] = expediteur
+        logger.info("Expeditteur OVH utilise : %s", expediteur)
+    else:
+        corps["senderForResponse"] = True
     resultat = await asyncio.to_thread(_ovh_appeler, "POST", "/sms/" + service + "/jobs", corps)
     logger.info("SMS envoye a %s : %s", destinataire, json.dumps(resultat)[:200])
     return isinstance(resultat, dict) and bool(resultat)
