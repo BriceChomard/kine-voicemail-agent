@@ -493,11 +493,33 @@ async def rappel_hebdomadaire() -> int:
         )
         reponse.raise_for_status()
         a_relancer = reponse.json() or []
-    logger.info(
-        "Rappels differees a la file d'envoi manuelle de l'application : %d patient(s).",
-        len([p for p in a_relancer if p.get("telephone") and p.get("token")]),
-    )
-    return len(a_relancer)
+    envoyes = 0
+    for patient in a_relancer:
+        if not patient.get("telephone") or not patient.get("id"):
+            continue
+        dernier = patient.get("dernier_rappel_le")
+        if dernier:
+            try:
+                age_jours = (_maintenant() - datetime.fromisoformat(str(dernier).replace("Z", "+00:00"))).days
+            except Exception:
+                age_jours = 999
+        else:
+            age_jours = 999
+        if age_jours < 15:
+            continue
+        lien = LIEN_CONFIRMATION + "?t=" + str(patient.get("token") or "")
+        try:
+            if await envoyer_sms(patient["telephone"], MESSAGE_RAPPEL.format(lien=lien)):
+                await marquer_champs_patient(patient["id"], {"dernier_rappel_le": _maintenant().isoformat()})
+                envoyes += 1
+        except Exception as erreur_rappel:
+            logger.warning("Rappel OVH impossible pour le patient %s : %s", patient.get("id"), erreur_rappel)
+    try:
+        await maj_credits_sms()
+    except Exception as erreur_credits:
+        logger.warning("Mise a jour des credits impossible : %s", erreur_credits)
+    logger.info("Rappels OVH envoyes (cadence 15 jours) : %d", envoyes)
+    return envoyes
 
 
 EXTRACTION_PROMPT = """Tu es un assistant dans un cabinet de kinésithérapie en France.
@@ -643,7 +665,15 @@ async def traiter_un_message(entree: dict) -> dict:
         sms_envoye = False
         categorie = (enregistre.get("categorie") or "rendez-vous") if isinstance(enregistre, dict) else "rendez-vous"
         if (isinstance(enregistre, dict) and categorie == "rendez-vous" and enregistre.get("telephone") and enregistre.get("id")):
-            logger.info("Accuse de reception differe a la file d'envoi manuelle (patient %s).", enregistre.get("id"))
+            try:
+                sms_envoye = await envoyer_sms(enregistre.get("telephone"), MESSAGE_ACCUSE)
+                if sms_envoye:
+                    await marquer_champs_patient(enregistre["id"], {"accuse_envoye_le": _maintenant().isoformat()})
+                    logger.info("Accuse de reception OVH envoye (patient %s).", enregistre.get("id"))
+                else:
+                    logger.warning("Accuse OVH non envoye (service ou numero manquant) : patient %s", enregistre.get("id"))
+            except Exception as erreur_sms:
+                logger.error("Echec de l'accuse OVH (patient %s) : %s", enregistre.get("id"), erreur_sms)
         if isinstance(enregistre, dict) and enregistre.get("id") and isinstance(audio, dict) and audio.get("audio_base64"):
             try:
                 url_audio = await stocker_audio(message_id, audio["audio_base64"])
