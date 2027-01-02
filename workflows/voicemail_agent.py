@@ -580,7 +580,7 @@ async def enregistrer_patient(
         "disponibilites": fiche.get("disponibilites"),
         "categorie": fiche.get("categorie") or "rendez-vous",
         "date_demande": (metadata.get("date_message") or "")[:10] or None,
-        "statut": "nouveau",
+        "statut": "attente",
         "ajoute_par": "Agent vocal",
         "transcription": transcription,
         "message_id": message_id,
