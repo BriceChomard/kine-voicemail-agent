@@ -1,0 +1,18 @@
+{
+  "name": "MEDIKERJEAN - Liste d'attente OVH",
+  "short_name": "Attente OVH",
+  "description": "Gestion de la liste d'attente de l'Espace Santé MEDIKERJEAN (mode envoi automatique OVH)",
+  "start_url": "./ovh.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef6fb",
+  "theme_color": "#075985",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
