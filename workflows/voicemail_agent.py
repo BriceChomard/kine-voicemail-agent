@@ -545,12 +545,12 @@ async def rappel_hebdomadaire() -> int:
             if await envoyer_sms(patient["telephone"], MESSAGE_RAPPEL.format(lien=lien)):
                 compteur = base + 1
                 champs = {"dernier_rappel_le": _maintenant().isoformat(), "rappels_envoyes": compteur}
-                if compteur >= 3:
+                if compteur >= 2:
                     champs["statut"] = "retire"
                 await marquer_champs_patient(patient["id"], champs)
                 envoyes += 1
-                if compteur >= 3:
-                    logger.info("Patient %s retire de la liste d'attente : trois rappels sans confirmation.", patient.get("id"))
+                if compteur >= 2:
+                    logger.info("Patient %s retire de la liste d'attente : deux rappels sans confirmation.", patient.get("id"))
         except Exception as erreur_rappel:
             logger.warning("Rappel OVH impossible pour le patient %s : %s", patient.get("id"), erreur_rappel)
     try:
