@@ -491,6 +491,11 @@ async def jour_semaine() -> int:
     return _maintenant().weekday()
 
 
+@workflows.activity(name="heure-paris")
+async def heure_paris() -> int:
+    return _maintenant().hour
+
+
 @workflows.activity(name="rappel-hebdomadaire")
 async def rappel_hebdomadaire() -> int:
     import httpx
@@ -777,7 +782,7 @@ class VoicemailAgentWorkflow:
             resultats.append(await traiter_un_message(entree))
         relances = 0
         try:
-            if await jour_semaine() == 0:
+            if await jour_semaine() == 0 and await heure_paris() >= 8 and await heure_paris() < 12:
                 relances = await rappel_hebdomadaire()
         except Exception as erreur:
             logger.error("Echec du rappel hebdomadaire : %s", erreur)
