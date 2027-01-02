@@ -510,10 +510,9 @@ async def rappel_hebdomadaire() -> int:
         "Content-Type": "application/json",
     }
     async with httpx.AsyncClient(timeout=30) as http:
-        reponse = await http.post(
-            supabase_url + "/rest/v1/rpc/patients_a_relancer",
+        reponse = await http.get(
+            supabase_url + "/rest/v1/patients?select=id,telephone,token,dernier_rappel_le,rappels_envoyes,confirmation_le&statut=not.in.(traite,retire)&telephone=not.is.null",
             headers=entetes,
-            json={},
         )
         reponse.raise_for_status()
         a_relancer = reponse.json() or []
@@ -531,12 +530,20 @@ async def rappel_hebdomadaire() -> int:
             age_jours = 999
         if age_jours < 15:
             continue
-        if patient.get("confirmation_le"):
-            continue
+        base = int(patient.get("rappels_envoyes") or 0)
+        confirmation = patient.get("confirmation_le")
+        if confirmation:
+            try:
+                date_conf = datetime.fromisoformat(str(confirmation).replace("Z", "+00:00"))
+                date_dernier = datetime.fromisoformat(str(dernier).replace("Z", "+00:00")) if dernier else None
+                if date_dernier is None or date_conf > date_dernier:
+                    base = 0
+            except Exception:
+                pass
         lien = LIEN_CONFIRMATION + "?t=" + str(patient.get("token") or "")
         try:
             if await envoyer_sms(patient["telephone"], MESSAGE_RAPPEL.format(lien=lien)):
-                compteur = int(patient.get("rappels_envoyes") or 0) + 1
+                compteur = base + 1
                 champs = {"dernier_rappel_le": _maintenant().isoformat(), "rappels_envoyes": compteur}
                 if compteur >= 3:
                     champs["statut"] = "retire"
