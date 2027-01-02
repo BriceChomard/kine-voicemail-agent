@@ -378,7 +378,7 @@ function afficherAide(texte) {
 function afficherFileEnvoi() {
   var zone = document.getElementById("file-envoi");
   var aEnvoyer = patients.filter(function(p) {
-    if (p.statut !== "attente") return false;
+    if (p.statut === "traite" || p.statut === "retire") return false;
     if ((p.categorie || "rendez-vous") !== "rendez-vous") return false;
     if (!p.accuse_envoye_le) return true;
     var dernier = p.dernier_rappel_le ? new Date(p.dernier_rappel_le).getTime() : 0;
