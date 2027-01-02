@@ -318,12 +318,18 @@ async def envoyer_sms(numero: str, message: str) -> bool:
         liste_expediteurs = await asyncio.to_thread(_ovh_appeler, "GET", "/sms/" + service + "/senders")
         if isinstance(liste_expediteurs, list):
             for candidat in liste_expediteurs:
-                if isinstance(candidat, dict) and candidat.get("sender"):
-                    expediteur = candidat["sender"]
-                    break
-                if isinstance(candidat, str) and candidat:
-                    expediteur = candidat
-                    break
+                nom = candidat.get("sender") if isinstance(candidat, dict) else (candidat if isinstance(candidat, str) else None)
+                if not nom:
+                    continue
+                try:
+                    details = await asyncio.to_thread(_ovh_appeler, "GET", "/sms/" + service + "/senders/" + nom)
+                    statut = details.get("status") if isinstance(details, dict) else "inconnu"
+                    logger.info("Expediteur OVH %s : statut %s", nom, statut)
+                    if statut == "enable":
+                        expediteur = nom
+                        break
+                except Exception as erreur_detail:
+                    logger.warning("Detail de l'expediteur %s indisponible : %s", nom, erreur_detail)
     except Exception as erreur_expediteurs:
         logger.warning("Liste des expediteurs OVH indisponible : %s", erreur_expediteurs)
     corps = {"message": message, "receivers": [destinataire], "noStopClause": True}
