@@ -531,11 +531,19 @@ async def rappel_hebdomadaire() -> int:
             age_jours = 999
         if age_jours < 15:
             continue
+        if patient.get("confirmation_le"):
+            continue
         lien = LIEN_CONFIRMATION + "?t=" + str(patient.get("token") or "")
         try:
             if await envoyer_sms(patient["telephone"], MESSAGE_RAPPEL.format(lien=lien)):
-                await marquer_champs_patient(patient["id"], {"dernier_rappel_le": _maintenant().isoformat()})
+                compteur = int(patient.get("rappels_envoyes") or 0) + 1
+                champs = {"dernier_rappel_le": _maintenant().isoformat(), "rappels_envoyes": compteur}
+                if compteur >= 3:
+                    champs["statut"] = "retire"
+                await marquer_champs_patient(patient["id"], champs)
                 envoyes += 1
+                if compteur >= 3:
+                    logger.info("Patient %s retire de la liste d'attente : trois rappels sans confirmation.", patient.get("id"))
         except Exception as erreur_rappel:
             logger.warning("Rappel OVH impossible pour le patient %s : %s", patient.get("id"), erreur_rappel)
     try:
