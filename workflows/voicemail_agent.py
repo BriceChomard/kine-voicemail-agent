@@ -27,7 +27,7 @@ MOTIF_DOSSIER = "Messagerie"
 
 
 class VoicemailInput(BaseModel):
-    pass
+    test_rappel_telephone: Optional[str] = None
 
 
 def _decoder(valeur) -> str:
@@ -522,6 +522,44 @@ async def rappel_hebdomadaire() -> int:
     return envoyes
 
 
+@workflows.activity(name="rappel-test")
+async def rappel_test(numero: str) -> dict:
+    import httpx
+
+    numero_nettoye = "".join(c for c in (numero or "") if c.isdigit() or c == "+")
+    if not numero_nettoye:
+        return {"ok": False, "erreur": "numero manquant"}
+    supabase_url = _url_supabase()
+    supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not supabase_url or not supabase_key:
+        return {"ok": False, "erreur": "configuration Supabase manquante"}
+    entetes = {
+        "apikey": supabase_key,
+        "Authorization": "Bearer " + supabase_key,
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=30) as http:
+        reponse = await http.get(
+            supabase_url + "/rest/v1/patients?telephone=eq." + numero_nettoye + "&order=created_at.desc&limit=1",
+            headers=entetes,
+        )
+        reponse.raise_for_status()
+        liste = reponse.json() or []
+    if not liste:
+        return {"ok": False, "erreur": "aucune fiche pour ce numero"}
+    patient = liste[0]
+    lien = LIEN_CONFIRMATION + "?t=" + str(patient.get("token") or "")
+    message = MESSAGE_RAPPEL.format(lien=lien)
+    envoye = await envoyer_sms(patient.get("telephone"), message)
+    if envoye:
+        try:
+            await maj_credits_sms()
+        except Exception:
+            pass
+    return {"ok": bool(envoye), "patient": patient.get("id"), "message": message}
+
+
+
 EXTRACTION_PROMPT = """Tu es un assistant dans un cabinet de kinésithérapie en France.
 Voici la transcription d'un message laissé sur le répondeur du cabinet par un patient
 qui demande une prise en charge, ainsi que les métadonnées de l'appel.
@@ -724,6 +762,13 @@ class VoicemailAgentWorkflow:
                 relances = await rappel_hebdomadaire()
         except Exception as erreur:
             logger.error("Echec du rappel hebdomadaire : %s", erreur)
+        test_numero = getattr(input, "test_rappel_telephone", None)
+        if test_numero:
+            try:
+                resultat_test = await rappel_test(test_numero)
+                logger.info("Test de rappel vers %s : %s", test_numero, json.dumps(resultat_test, ensure_ascii=False)[:300])
+            except Exception as erreur_test:
+                logger.error("Echec du test de rappel : %s", erreur_test)
         return {
             "traites": sum(1 for r in resultats if r.get("ok")),
             "relances": relances,
